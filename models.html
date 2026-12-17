@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yaris • Modelli 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e17;color:#edf5ff;font:15px system-ui;display:grid;place-items:center;min-height:100vh}
+main{width:min(100%,800px);background:#121e2c;border-radius:16px;overflow:hidden}
+header,footer,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 16px}
+strong{letter-spacing:2px;margin-right:auto}a{color:#86e2ea}
+button,label,select,input{font:inherit;background:#25374a;border:1px solid #456077;color:white;border-radius:9px;padding:9px;cursor:pointer;max-width:210px}
+input{height:40px}button:hover,label:hover{background:#345275}
+section{aspect-ratio:800/480;background:radial-gradient(#556b84,#111c2c);display:grid;place-items:center}
+iframe,model-viewer{width:100%;height:100%;border:0}
+footer{font-size:13px;color:#b9c9dd}p{margin:0;padding:8px 16px;color:#b5cada}
+[hidden]{display:none}
+</style>
+<main><header><strong>YARIS / MK3</strong><button id="online">Sketchfab</button><label>Apri GLB<input type="file" accept=".glb" hidden></label><a href="garage.html">Prototipo</a></header>
+<section></section>
+<nav hidden><select aria-label="Materiale"></select><input type="color" aria-label="Tinta del materiale"><button id="rotate">Rotazione</button><button id="reset">Ripristina</button></nav>
+<p role="status"></p>
+<footer>Modello online · <a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/toyota-yaris-mk3-2011-2020-a735fe6fe72049299c186e5db62a8d23">Toyota Yaris MK3 2011–2020 di Merc_TV</a><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer></main>
+<script>
+const $=q=>document.querySelector(q), stage=$('section'), info=$('p'), list=$('select'),color=$('[type=color]');
+let ticket=0,url,viewer,materials=[],original=[];
+function clearStage(){
+ ticket++;stage.replaceChildren();$('nav').hidden=true;
+ if(url)URL.revokeObjectURL(url);
+ viewer=null;materials=[];original=[];
+}
+function online(){
+ clearStage();
+ const f=document.createElement('iframe');
+ f.title='Yaris MK3 di Merc_TV';f.allow='fullscreen; autoplay';
+ f.src='https://sketchfab.com/models/a735fe6fe72049299c186e5db62a8d23/embed';
+ stage.append(f);info.textContent='Vista online · Se il riquadro resta vuoto, apri il link qui sotto.';
+}
+$('#online').onclick=online;
+function engine(){
+ if(customElements.get('model-viewer'))return Promise.resolve();
+ return new Promise((ok,fail)=>{
+ const s=document.createElement('script');s.type='module';
+ s.src='https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js';
+ s.integrity='sha256-d07doh4b4qCTTkYMpZQ68f4/iNoTCp+YvWqdYRV2ys8=';
+ s.onload=ok;s.onerror=()=>fail(Error('Connessione necessaria per caricare il visualizzatore.'));
+ document.head.append(s);
+ });
+}
+function selected(){return materials[list.selectedIndex]?.pbrMetallicRoughness}
+list.onchange=()=>{
+ if(selected())color.value='#'+selected().baseColorFactor.slice(0,3).map(v=>Math.round(255*Math.pow(v,1/2.2)).toString(16).padStart(2,'0')).join('');
+};
+color.oninput=()=>{
+ const m=selected();if(m)m.setBaseColorFactor([...color.value.slice(1).match(/../g).map(h=>(parseInt(h,16)/255)**2.2),m.baseColorFactor[3]]);
+};
+$('#rotate').onclick=()=>viewer.autoRotate=!viewer.autoRotate;
+$('#reset').onclick=()=>{
+ materials.forEach((m,i)=>m.pbrMetallicRoughness.setBaseColorFactor(original[i]));
+ viewer.autoRotate=false;viewer.cameraOrbit='auto auto auto';list.onchange();
+};
+$('input').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;e.target.value='';
+ clearStage();const id=ticket;info.textContent='Caricamento…';
+ try{
+ const head=new DataView(await file.slice(0,20).arrayBuffer());
+ if(head.byteLength<20||head.getUint32(0,true)!==0x46546c67||head.getUint32(4,true)!==2||head.getUint32(8,true)!==file.size||head.getUint32(12,true)>16000000)throw Error('Serve un GLB 2.0 valido.');
+ const data=JSON.parse(await file.slice(20,20+head.getUint32(12,true)).text());
+ if([...(data.buffers||[]),...(data.images||[])].some(x=>x.uri&&!x.uri.startsWith('data:')))throw Error('Usa un GLB con risorse incorporate.');
+ await engine();if(id!==ticket)return;
+ const v=viewer=document.createElement('model-viewer');
+ v.setAttribute('camera-controls','');v.setAttribute('shadow-intensity','1');v.setAttribute('interaction-prompt','none');
+ v.onload=()=>{
+ if(id!==ticket)return;
+ materials=v.model.materials;original=materials.map(m=>Array.from(m.pbrMetallicRoughness.baseColorFactor));
+ list.replaceChildren(...materials.map((m,i)=>new Option(m.name||'Materiale '+(i+1),i)));
+ list.onchange();$('nav').hidden=false;
+ info.textContent=file.name+' · '+materials.length+' materiali · Modifiche temporanee';
+ };
+ v.addEventListener('error',()=>{if(id===ticket)info.textContent='Caricamento fallito. Controlla il GLB e WebGL.'});
+ v.src=url=URL.createObjectURL(file);stage.append(v);
+ }catch(err){if(id===ticket)info.textContent=err.message}
+};
+online();
+</script></html>
