@@ -10,19 +10,33 @@ static void box(int x,int y,int w,int h,unsigned c){
   u8 *p=pixels[j][i];p[0]=c>>16;p[1]=c>>8;p[2]=c;
  }
 }
-static const unsigned font[][5]={
- {126,9,9,9,126},{127,73,73,73,54},{62,65,65,65,34},{127,65,65,34,28},
- {127,73,73,73,65},{127,9,9,9,1},{62,65,73,73,122},{127,8,8,8,127},
- {0,65,127,65,0},{32,64,65,63,1},{127,8,20,34,65},{127,64,64,64,64},
- {127,2,12,2,127},{127,4,8,16,127},{62,65,65,65,62},{127,9,9,9,6},
- {62,65,81,33,94},{127,9,25,41,70},{38,73,73,73,50},{1,1,127,1,1},
- {63,64,64,64,63},{31,32,64,32,31},{127,32,24,32,127},{99,20,8,20,99},
- {3,4,120,4,3},{97,81,73,69,67}
-};
+static void blend(int x,int y,unsigned c,int a){
+ if((unsigned)x>=800||(unsigned)y>=480)return;
+ u8 *p=pixels[y][x];
+ for(int i=2;i>=0;i--,c>>=8)p[i]=(p[i]*(256-a)+(c&255)*a)>>8;
+}
+static const u8 masks[]={/*MASKS*/};
+static void glyph(int x,int y,int s,int index,unsigned c){
+ const int widths[]={0,8,12,18,45},heights[]={0,10,16,24,59};
+ const int offsets[]={0,0,80,272,704};
+ int w=widths[s],h=heights[s];
+ const u8 *mask=masks+37*offsets[s]+index*w*h;
+ for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+  int a=*mask++;
+  if(a)blend(x+i,y+j,c,a);
+ }
+}
 static void label(int x,int y,int s,const char *t,unsigned c){
- for(;*t;t++,x+=6*s)if(*t>='A'&&*t<='Z')
-  for(int i=0;i<5;i++)for(int j=0;j<7;j++)
-   if(font[*t-'A'][i]&(1<<j))box(x+i*s,y+j*s,s,s,c);
+ for(;*t;t++,x+=s==1?8:6*s){
+  if(*t>='A'&&*t<='Z')glyph(x,y,s,*t-'A',c);
+  if(*t=='/')glyph(x,y,s,36,c);
+ }
+}
+static void halo(int x,int y,unsigned c){
+ for(int i=-42;i<=42;i++)for(int j=-20;j<=20;j++){
+  int f=1800-i*i-4*j*j;
+  if(f>0)blend(x+i,y+j,c,(f*f)>>14);
+ }
 }
 static void flow(int x,int y,int len,int vertical,int t,unsigned col){
  box(x,y,vertical?6:len,vertical?len:6,0x354560);
@@ -37,17 +51,16 @@ static unsigned mix(unsigned a,unsigned b,int f){
 static void card(int x,int y,int w,int h,unsigned a,unsigned b){
  for(int i=0;i<h;i++){
   int r=i<h/2?i:h-i-1;
-  int d=r<1?9:r<3?5:r<6?2:r<9?1:0;
-  box(x+d,y+i,w-2*d,1,mix(a,b,i*256/h));
- }
-}
-static void digit(int x,int y,int n,int s,unsigned c){
- const int mask[]={63,6,91,79,102,109,125,7,127,111};
- int m=mask[n];
- for(int j=0;j<3;j++)if(m&(j==0?1:j==1?64:8))box(x+s,y+j*6*s,5*s,s,c);
- for(int j=0;j<2;j++){
-  if(m&(j?16:32))box(x,y+(1+j*6)*s,s,5*s,c);
-  if(m&(j?4:2))box(x+6*s,y+(1+j*6)*s,s,5*s,c);
+  int radius=h>=40?16:6, dy=r<radius?radius-r:0, d=0;
+  unsigned col=mix(a,b,i*256/h);
+  while(d<radius){
+   int q=radius*radius-(radius-d)*(radius-d)-dy*dy;
+   if(q>=radius)break;
+   int alpha=128+q*(radius==16?8:20);
+   if(alpha>0){blend(x+d,y+i,col,alpha);blend(x+w-1-d,y+i,col,alpha);}
+   d++;
+  }
+  box(x+d,y+i,w-2*d,1,col);
  }
 }
 static void home(int mode,int t,int light,int hour,int minute){
@@ -56,7 +69,7 @@ static void home(int mode,int t,int light,int hour,int minute){
  box(0,0,800,480,0x0d1029);
  label(24,18,2,"YARIS",white);label(100,18,2,"HYBRID",cyan);
  label(631,18,2,"ARM    DEMO",muted);
- card(16,52,342,412,0x29235f,0x7331ac);
+ card(16,52,342,412,0x242160,0x4d218d);
  for(int y=0;y<241;y++){
   int a=13+y*3/5;
   box(187-a,209+y,2*a,1,mix(0xdbcaff,0x221952,y<120?y*2:240));
@@ -68,20 +81,51 @@ static void home(int mode,int t,int light,int hour,int minute){
   }
  }
  for(int i=0;i<34;i++)box(83+6*i,87+(i-17)*(i-17)/7,3,6,i<21?cyan:0x625997);
- digit(142,112,mode==3?0:4,6,white);digit(192,112,mode==3?0:8,6,white);
- label(175,196,1,"KM H",white);for(int i=0;i<7;i++)box(191-i/2,196+i,1,1,white);
- card(117,389,140,21,0x19142f,0x241844);
- for(int s=-1;s<=1;s+=2)card(177+s*49,360,20,42,0x24212e,0x0c0a13);
- card(142,283,90,66,0xbbc5d3,0x484b5d);
- card(128,315,118,73,0x9494a7,0x343448);
- card(141,303,92,42,0x545e77,0x14162b);
- box(142,348,90,3,0xcacdd9);card(164,359,46,13,0xb7bdd5,0x686b7d);
- for(int i=0;i<2;i++){
-  card(128+94*i,346,24,17,light?0xff94aa:0x9b344b,light?0xfb1245:0x5d1b32);
-  if(light)box(130+94*i,350,20,3,0xffeee0);
+ glyph(141,110,4,mode==3?26:30,white);glyph(188,110,4,mode==3?26:34,white);
+ label(171,180,1,"KM/H",white);
+ halo(187,211,0xe6ccff);
+ // Rear silhouette, layered glass, spoiler and bumper
+ for(int j=-12;j<=12;j++)for(int i=-82;i<=82;i++){
+  int a=190-i*i/36-j*j;
+  if(a>0)blend(187+i,399+j,0x070621,a);
  }
- card(376,52,408,123,0x28225c,0x191938);
- for(int i=0;i<4;i++)digit(403+i*43+(i>=2?17:0),81,(i<2?hour:minute)/(i%2?1:10)%10,5,white);
+ for(int i=-1;i<=1;i+=2){
+  card(177+i*49,360,20,42,0x24212e,0x0c0a13);
+  card(178+i*63,323,18,10,0xaaa6bf,0x39374c);
+ }
+ for(int y=0;y<106;y++){
+  int w=y<5?36+y*2:y<48?46+(y-5)*15/43:y<92?62:62-(y-92)/2;
+  unsigned col=y<51?mix(0xd0d1db,0x626476,y*5):
+      y<81?mix(0x9394a2,0x404050,(y-51)*8):mix(0x636270,0x191927,(y-81)*10);
+  box(187-w,285+y,2*w,1,col);
+  for(int j=0;j<7;j++){
+   blend(187-w+j,285+y,0x111020,120-j*16);
+   blend(186+w-j,285+y,0x111020,120-j*16);
+  }
+  if(y>=11&&y<=51){
+   int g=39+(y-11)/4;
+   box(187-g,285+y,2*g,1,mix(0x5c6784,0x101324,(y-11)*6));
+  }
+ }
+ card(142,289,90,8,0xb7bacb,0x666676);
+ box(174,294,26,2,light?0xff3049:0x651525);
+ box(163,330,31,2,0x101021);
+ card(182,338,10,6,0xcacdd9,0x445179);
+ box(151,345,72,2,0xddddee);
+ card(165,351,44,13,0xcdcede,0x848692);
+ box(132,383,110,4,0x252630);
+ for(int i=-1;i<=1;i+=2){
+  for(int j=0;j<17;j++){
+   int x=39+j/2;
+   box(i<0?125:187+x,339+j,62-x,1,mix(light?0xff6273:0x973242,0x780e34,j*13));
+  }
+  if(light){
+   halo(187+51*i,346,0xff2350);
+   box(178+i*51,343,18,3,0xffeee0);
+  }
+ }
+ card(376,52,408,123,0x392469,0x191938);
+ for(int i=0;i<4;i++)glyph(397+i*45+(i>=2?16:0),84,4,26+(i<2?hour:minute)/(i%2?1:10)%10,white);
  box(488,99,5,5,cyan);box(488,124,5,5,cyan);
  label(638,91,2,"ORA",cyan);label(638,118,2,"LOCALE",muted);
  card(376,188,408,161,0x2d2965,0x191837);
@@ -186,6 +230,8 @@ def window(frame):
     lights=True
     auto=True
     last=pg.time.get_ticks()
+    old_home=home
+    overlay=None
     while True:
         now=pg.time.get_ticks()
         for e in pg.event.get():
@@ -218,10 +264,42 @@ def window(frame):
         if auto and now-last>=5000:
             mode=(mode+1)%4
             last=now
+        if home!=old_home:
+            overlay=screen.copy()
+            switched=now
+            old_home=home
         data=frame(mode+(4+8*lights if home else 0),(now//18)%32)
         screen.blit(pg.image.frombuffer(data,(800,480),"RGB"),(0,0))
+        if overlay is not None:
+            elapsed=now-switched
+            if elapsed<220:
+                overlay.set_alpha(255-elapsed*255//220)
+                screen.blit(overlay,(0,0))
+            else:
+                overlay=None
         pg.display.flip()
         clock.tick(25)
+
+def source():
+    """Rasterize local typefaces once at build time. ARM composites the alpha masks."""
+    from PIL import Image, ImageFont, ImageDraw
+    paths = [Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+             Path("C:/Windows/Fonts/arial.ttf")]
+    path = next((p for p in paths if p.is_file()), None)
+    if not path:
+        sys.exit("Install fonts-dejavu-core")
+    masks = []
+    for size, w, h in [(12,8,10),(17,12,16),(28,18,24),(72,45,59)]:
+        font = ImageFont.truetype(str(path),size)
+        for char in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/":
+            im = Image.new("L",(size*2,size*2))
+            ImageDraw.Draw(im).text((size,size),char,font=font,anchor="mm",fill=255)
+            im = im.crop(im.getbbox())
+            im = im.resize((min(w-1,im.width), min(h,im.height)),Image.Resampling.LANCZOS)
+            cell = Image.new("L",(w,h))
+            cell.paste(im,((w-im.width)//2,(h-im.height)//2))
+            masks.append(cell.tobytes())
+    return C.replace("/*MASKS*/", ",".join(map(str,b"".join(masks))))
 
 def main():
     cc=shutil.which("arm-linux-gnueabi-gcc")
@@ -230,7 +308,7 @@ def main():
         sys.exit("Install gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user python3-pygame")
     Path("preview").mkdir(exist_ok=True)
     exe=Path("preview/hybrid-arm")
-    subprocess.run([cc,"-static","-O2","-x","c","-","-o",str(exe)],input=C.encode(),check=True)
+    subprocess.run([cc,"-static","-O2","-x","c","-","-o",str(exe)],input=source().encode(),check=True)
     h=exe.read_bytes()[:20]
     if h[:6]!=b"\x7fELF\x01\x01" or h[18:20]!=b"\x28\x00":
         sys.exit("Unexpected ELF type")
