@@ -8,14 +8,16 @@ button,input{cursor:pointer;border:1px solid #405065;background:#1a293b;color:wh
 button[aria-pressed=true]{color:#10202c;background:#93e8ee}input{width:46px;height:44px;padding:4px}#reset{margin-left:auto}
 @media(max-width:600px){header,footer{padding:8px;gap:5px;font-size:12px}button{padding:8px}input{height:34px}}
 </style>
-<main><header><strong>YARIS <span style="color:#91dfe4">HYBRID</span></strong><small>STUDIO 3D　/　SIMULAZIONE</small></header>
+<main><header><strong>YARIS <span style="color:#91dfe4">HYBRID</span></strong><small>GRAFITE　/　SIMULAZIONE</small></header>
 <canvas width="800" height="400" aria-label="Modello 3D ruotabile trascinando"></canvas>
-<footer><input type="color" value="#59b9df" aria-label="Vernice"><button id="lights">Fari</button><button id="doors">Porte anteriori</button><button id="spin">Ruota</button><button id="reset">Ripristina</button></footer></main>
+<footer><input type="color" value="#58595e" aria-label="Vernice"><button id="lights">Fari</button><button id="doors">Porte anteriori</button><button id="spin">Ruota</button><button id="reset">Ripristina</button></footer></main>
 <script>
 'use strict';
 const $=q=>document.querySelector(q), c=$('canvas'),g=c.getContext('2d'),{sin,cos,PI}=Math;
-let yaw=.70,pitch=.24,door=0,paint,faces=[],drag,frame,last;
-const glass='#203247',black='#111923',rim='#cbd7e2',on=id=>$(id).ariaPressed==='true';
+const profile=new URLSearchParams(location.hash.slice(1)).get('profilo');
+if(profile)$('small').textContent=profile.slice(0,16)+'   /   GRAFITE';
+let yaw=-2.43,pitch=.17,door=0,paint,faces=[],drag,frame,last;
+const glass='#25303a',black='#111923',rim='#cbd7e2',on=id=>$(id).ariaPressed==='true';
 function project([x,y,z]){
  const d=x*sin(yaw)+z*cos(yaw),h=y-.70,depth=d*cos(pitch)+h*sin(pitch),s=1120/(8-depth);
  return [400+s*(z*sin(yaw)-x*cos(yaw)),218+s*(d*sin(pitch)-h*cos(pitch)),depth];
@@ -26,14 +28,21 @@ function tint(col,k){
 }
 function face(points,color,k=1,bias=0){
  const p=points.map(project);
- faces.push([p.reduce((v,a)=>v+a[2],0)/p.length+bias,p,tint(color,k)]);
+ let fill=tint(color,k);
+ if(color===paint||color===glass){
+  const center=points.reduce((a,b)=>a.map((v,i)=>v+b[i]/points.length),[0,0,0]);
+  const at=y=>project([center[0],y,center[2]])[1];
+  fill=g.createLinearGradient(0,at(1.55),0,at(.15));
+  for(const [t,f] of (color===glass?[[0,2],[.4,1.05],[1,.52]]:[[0,1.59],[.22,1.13],[.44,1.47],[.53,1.04],[.74,.65],[.92,.8],[1,.52]]))fill.addColorStop(t,tint(color,f*k));
+ }
+ faces.push([p.reduce((v,a)=>v+a[2],0)/p.length+bias,p,fill]);
 }
 function wheel(x,s){
  const pt=(a,r,z)=>[x+r*cos(a),.324+r*sin(a),s*z];
- for(let i=0;i<32;i++){
-  const a=i*PI/16,b=a+PI/16;
+ for(let i=0;i<40;i++){
+  const a=i*PI/20,b=a+PI/20;
   face([pt(a,.32,.6),pt(b,.32,.6),pt(b,.32,.865),pt(a,.32,.865)],black,.7+.45*sin(a));
-  for(const [r,t,col] of [[.32,.226,'#171c25'],[.226,.202,rim],[.202,.061,i%4===0?rim:'#374553'],[.061,0,rim]])
+  for(const [r,t,col] of [[.32,.226,'#171c25'],[.226,.202,rim],[.202,.061,i%8<3?rim:'#374553'],[.061,0,rim]])
    face([pt(a,r,.867),pt(b,r,.867),pt(b,t,.867),pt(a,t,.867)],col,1+.12*sin(a),.012);
  }
 }
@@ -45,7 +54,7 @@ function model(){
   const shape=([x,h,w,b],s)=>[[x,h,0],[x,h-.035,s*w],[x,Math.min(h-.105,.89-.052*x),s*b]];
   for(const s of [-1,1]){
    const a=shape(stations[i-1],s),b=shape(stations[i],s);
-   face([a[0],a[1],b[1],b[0]],i===5||i===10?glass:paint,1.23);
+   face([a[0],a[1],b[1],b[0]],i===5||i===10?glass:paint,1.23,i===10?.12:0);
    if(i<=4||i>=10)face([a[1],a[2],b[2],b[1]],paint,1.06);
   }
  }
@@ -71,7 +80,7 @@ function model(){
    const a=front?door*1.04:0;
    face(path.map(([x,y,z=.859])=>[.83+(x-.83)*cos(a),y,s*(z+(.83-x)*sin(a))]),col,1,bias);
   }
-  panel([[-1.69,.955],[-1.23,1.44,.63],[-.13,1.46,.625],[-.13,.895]],paint);
+  panel([[-1.79,.955],[-1.42,1.44,.63],[-.13,1.46,.625],[-.13,.895]],paint);
   panel([[-1.5,1.01,.818],[-1.21,1.37,.67],[-.25,1.395,.67],[-.25,.961,.84]],glass,false,.075);
   panel([[-.16,.88],[.83,.85],[.17,1.425,.64],[-.16,1.46,.625]],black,false,-.03);
   panel([[.83,.85],[.75,1.045,.72],[.19,1.395,.625],[.12,1.405,.63]],paint);
@@ -80,19 +89,32 @@ function model(){
   panel([[-.105,.956,.84],[.695,.912,.84],[.13,1.367,.675],[-.105,1.39,.67]],glass,true,.18);
   for(const x of [-1.06,-.07])panel([[x,.805],[x+.16,.805],[x+.16,.838],[x,.838]],rim,x>-.5,.14);
   panel([[.59,.885,.99],[.76,.895,1.03],[.77,.975,1.02],[.64,1,.97]],black,true,.19);
-  panel([[-1.865,.76,.83],[-1.58,.82,.862],[-1.7,1.15,.77],[-1.81,1.02,.798]],'#f33d55',false,.12);
+  panel([[-1.91,.73,.81],[-1.64,.8,.86],[-1.55,1.01,.807],[-1.84,.96,.798]],on('#lights')?'#ff263f':'#a3213a',false,.12);
  }
  for(const s of [-1,1]){
   const end=(p,col,k=.03)=>face(p.map(([z,y])=>[s>0?1.95:-1.9,y,z]),col,1,k);
   end([[-.74,.19],[.74,.19],[.74,.59],[.53,.653],[0,.69],[-.53,.653],[-.74,.59]],paint);
-  if(s<0){end([[-.79,.19],[.79,.19],[.79,.76],[0,.86],[-.79,.76]],paint);end([[-.26,.4],[.26,.4],[.26,.52],[-.26,.52]],rim,.1)}
+  if(s<0){
+   end([[-.79,.19],[.79,.19],[.79,.76],[0,.86],[-.79,.76]],paint,.06);
+   end([[-.74,.19],[.74,.19],[.68,.275],[-.68,.275]],black,.14);
+   end([[-.51,.77],[.51,.77],[.39,.46],[-.39,.46]],'#32353b',.15);
+   end([[-.29,.53],[.29,.53],[.29,.68],[-.29,.68]],rim,.23);
+   end([[-.45,.71],[.45,.71],[.5,.75],[-.5,.75]],rim,.25);
+   for(const z of [-1,1]){
+    end([[z*.43,.69],[z*.78,.73],[z*.78,.93],[z*.56,.91]],on('#lights')?'#ff263f':'#a3213a',.19);
+    end([[z*.52,.82],[z*.77,.84],[z*.77,.87],[z*.54,.86]],'#ff8591',.26);
+    end([[z*.56,.23],[z*.69,.23],[z*.69,.27],[z*.56,.27]],'#c83543',.25);
+   }
+   face([[-1.84,1.08,-.43],[-1.84,1.08,.14],[-1.83,1.108,.16],[-1.83,1.108,-.43]],black,1,.54);
+   face([[-1.33,1.46,0],[-1.37,1.46,0],[-1.52,1.71,0]],black,1,.1);
+  }
   else{
    end([[-.59,.23],[.59,.23],[.38,.527],[-.38,.527]],black,.12);
    end([[-.235,.32],[.235,.32],[.235,.42],[-.235,.42]],rim,.18);
    end([[-.53,.618],[.53,.618],[0,.517]],black,.14);
    for(const side of [-1,1])face([[1.965,.558,.28*side],[1.966,.565,.72*side],[1.78,.759,.79*side],[1.947,.65,.49*side]],on('#lights')?'#fffbd9':'#b4d2e7',1,.16);
   }
-  end([[-.055,.565],[0,.63],[.055,.565],[0,.515]],'#51b8ff',.24);
+  if(s>0)end([[-.055,.565],[0,.63],[.055,.565],[0,.515]],'#51b8ff',.24);
  }
 }
 function draw(){
@@ -117,7 +139,7 @@ function start(){if(!frame)frame=requestAnimationFrame(tick)}
 for(const id of ['#spin','#lights','#doors']){
  $(id).ariaPressed='false';$(id).onclick=()=>{$(id).ariaPressed=String(!on(id));start()};
 }
-$('#reset').onclick=()=>{yaw=.70;pitch=.24;$('input').value='#59b9df';for(const el of document.querySelectorAll('[aria-pressed]'))el.ariaPressed='false';start()};
+$('#reset').onclick=()=>{yaw=-2.43;pitch=.17;$('input').value='#58595e';for(const el of document.querySelectorAll('[aria-pressed]'))el.ariaPressed='false';start()};
 $('input').oninput=start;
 c.onpointerdown=e=>{drag=e;c.setPointerCapture(e.pointerId);$('#spin').ariaPressed='false'};
 c.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag.clientX)*6/c.clientWidth;pitch=Math.max(.07,Math.min(.46,pitch+(e.clientY-drag.clientY)*2/c.clientWidth));drag=e;start()}};
