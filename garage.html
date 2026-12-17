@@ -62,6 +62,11 @@ dialog::backdrop{background:#03060cf5}dialog svg{width:100%;display:block}dialog
 #right{grid-template-rows:24% 44% 28%}
 #home #sleeve{width:17cqw;height:17cqw}
 .summary{text-align:center;color:#b8d6ed;padding:12px}
+#energy[data-state="4"]{--flux:#ffb75d}
+#energy[data-state="4"] .gas{display:block}
+#energy[data-state="4"] .power,#energy[data-state="4"] #kw{display:none}
+#energy[data-state="4"] .rotor{animation:none;stroke:#536780}
+#energy[data-state="4"] .piston{animation:fire .52s infinite alternate}
 </style>
 <main><header><strong>YARIS <span style="color:#91dfe4">HYBRID</span></strong><small>GRAFITE　/　SIMULAZIONE</small></header>
 <canvas width="800" height="400" aria-label="Modello 3D ruotabile trascinando"></canvas>
@@ -403,22 +408,22 @@ $('#tracks').onchange=e=>{if(e.target.files.length){files=Array.from(e.target.fi
 $('#back').onclick=()=>play(song-1);$('#next').onclick=audio.onended=()=>play(song+1);
 const energy=$('#energy');
 function updateTrip(ms){
- const t=(ms%24000)/1000;
- const speed=Math.round(t<6?t*5:t<12?30+(t-6)*4:t<18?54-(t-12)*9:0);
- const kw=t<6?12:t<12?8:t<18?-15:0;
- const thermal=t>=6&&t<12;
- const charge=Math.round(t<6?68-t:t<12?62-(t-6)*.5:t<18?59+(t-12)*1.5:68);
- const i=kw<0?2:thermal?1:kw>0?0:3;
+ // Gentle acceleration example, not a rule for live telemetry.
+ const t=(ms%32000)/1000;
+ const speed=Math.floor(t<15?t*4:t<20?60:t<28?(28-t)*7.5:0);
+ const i=!speed?3:t>=20?2:speed>50?4:0;
+ const kw=[12,8,-15,0,0][i];
+ const charge=Math.round(68-Math.min(t,12.75)*8/12.75+Math.min(8,Math.max(0,t-20)));
  scenario=i;energy.dataset.state=i;
- const label=['Elettrico','Combinato','Recupero','Fermo'][i];
+ const label=['Elettrico','Combinato','Recupero','Fermo','Benzina'][i];
  $('#mode').textContent=label;
- $('#detail').textContent=['La batteria alimenta le ruote','Termico ed elettrico in trazione','Le ruote ricaricano la batteria','Nessun flusso di energia'][i];
+ $('#detail').textContent=['La batteria alimenta le ruote','Termico ed elettrico in trazione','Le ruote ricaricano la batteria','Nessun flusso di energia','Solo motore termico in trazione'][i];
  $('#kw').textContent=Math.abs(kw)+' kW';
  $('#soc').textContent=charge+'%';
  document.querySelectorAll('.cell').forEach((el,j)=>el.style.fill=j<Math.round(charge*.08)?'#62e7b0':'#29445a');
  $('#speed').textContent=speed;
  $('#liveEnergy').textContent=label+' · '+charge+'%';
- $('#liveEnergy').style.color=['#8afaff','#ffce97','#66ffc2','#e1d7fe'][i];
+ $('#liveEnergy').style.color=['#8afaff','#ffce97','#66ffc2','#e1d7fe','#ffce97'][i];
  $('#road').classList.toggle('still',!speed);
 }
 updateTrip(0);setInterval(()=>updateTrip(performance.now()),200);
