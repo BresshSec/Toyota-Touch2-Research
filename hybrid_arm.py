@@ -63,25 +63,27 @@ static void card(int x,int y,int w,int h,unsigned a,unsigned b){
   box(x+d,y+i,w-2*d,1,col);
  }
 }
-static void home(int mode,int t,int light,int hour,int minute){
+static void home(int mode,int t,int light,int hour,int minute,int speed,int bars,int playing){
  const unsigned white=0xf5f4ff,cyan=0x65eaff,muted=0xbcbdeb;
  const char *names[]={"ELETTRICO","COMBINATO","RECUPERO","FERMO"};
  box(0,0,800,480,0x0d1029);
  label(24,18,2,"YARIS",white);label(100,18,2,"HYBRID",cyan);
  label(631,18,2,"ARM    DEMO",muted);
- card(16,52,342,412,0x242160,0x4d218d);
+ card(53,52,305,412,0x242160,0x4d218d);
+ card(4,52,44,412,0x6136ca,0x2a1d71);
+ label(20,103,2,"E",cyan);label(20,201,2,"M",white);label(20,299,2,"L",white);label(20,397,2,"H",white);
  for(int y=0;y<241;y++){
-  int a=13+y*3/5;
+  int a=13+y/2;
   box(187-a,209+y,2*a,1,mix(0xdbcaff,0x221952,y<120?y*2:240));
   for(int s=-1;s<=1;s+=2){
    box(186+s*a,209+y,3,1,0xefe1ff);
    int pos=183+s*(17+y*4/5);
-   if(pos>19&&pos<347)box(pos,209+y,6,1,s<0?cyan:0xf086ff);
+   if(pos>54&&pos<347)box(pos,209+y,6,1,s<0?cyan:0xf086ff);
    if(((y+64-t*2)&63)<24)box(185+s*(9+y/2),209+y,4,1,white);
   }
  }
  for(int i=0;i<34;i++)box(83+6*i,87+(i-17)*(i-17)/7,3,6,i<21?cyan:0x625997);
- glyph(141,110,4,mode==3?26:30,white);glyph(188,110,4,mode==3?26:34,white);
+ glyph(141,110,4,26+speed/10,white);glyph(188,110,4,26+speed%10,white);
  label(171,180,1,"KM/H",white);
  halo(187,211,0xe6ccff);
  // Rear silhouette, layered glass, spoiler and bumper
@@ -128,18 +130,44 @@ static void home(int mode,int t,int light,int hour,int minute){
  for(int i=0;i<4;i++)glyph(397+i*45+(i>=2?16:0),84,4,26+(i<2?hour:minute)/(i%2?1:10)%10,white);
  box(488,99,5,5,cyan);box(488,124,5,5,cyan);
  label(638,91,2,"ORA",cyan);label(638,118,2,"LOCALE",muted);
- card(376,188,408,161,0x2d2965,0x191837);
- label(400,212,2,"ENERGIA",muted);label(400,249,3,names[mode],white);
- flow(401,299,260,0,mode==2?t:-t,mode==3?0:mode==2?0x55efba:cyan);
- box(662,281,86,42,muted);box(665,284,80,36,0x131734);
- for(int j=0;j<5;j++)box(669+j*10,288,7,28,0x55efba);
- for(int j=0;j<3;j++)card(376+j*138,363,132,101,j==0?0x337999:j==1?0x6746b6:0x414170,0x242449);
- label(408,405,2,"IBRIDO",white);label(546,405,2,"MODO",white);
- label(676,405,2,"LUCI",light?cyan:white);
+ card(376,188,408,161,0x362571,0x1c204c);
+ card(398,210,117,117,0x38ddff,0xd66df0);
+ for(int j=-32;j<=32;j++)for(int x=-32;x<=32;x++)
+  if(x*x+j*j<960&&j%5)box(456+x,254+j,1,1,0xffe6da);
+ for(int x=0;x<117;x++){
+  int y=x<32?284-x/2:x<64?268+x-32:300-(x-64)/2;
+  box(398+x,y,1,322-y,mix(0x28185b,0x7141ac,x*2));
+ }
+ label(543,215,2,"MUSICA LOCALE",white);
+ label(543,247,1,playing?"IN RIPRODUZIONE":"PREMI PLAY",muted);
+ box(543,271,211,2,cyan);
+ for(int i=0;i<3;i++){
+  int x=561+i*86;
+  if(i==1&&playing){box(x-7,294,5,20,white);box(x+3,294,5,20,white);}
+  else for(int j=0;j<14;j++)box(x+(i==0?6-j:j-6),293+j*3/4,1,22-j*3/2,white);
+  if(i!=1)box(x+(i==0?-11:10),293,3,22,white);
+ }
+ card(376,363,408,101,0x372563,0x212056);
+ const unsigned tones[]={0x546de8,0xe0448a,0x169f99,0x7365de};
+ const char *apps[]={"IBRIDO","MUSICA","LUCI","ORA"};
+ for(int i=0;i<4;i++){
+  int x=427+i*102;
+  card(x-23,375,46,46,mix(tones[i],white,70),tones[i]);
+  label(x-(i<2?24:i==2?16:12),434,1,apps[i],white);
+ }
+ for(int j=0;j<3;j++)box(415+j*9,401-j*5,6,7+j*5,white);
+ box(522,388,3,19,white);box(522,388,15,4,white);box(534,388,3,16,white);
+ card(515,403,10,7,white,white);card(527,400,10,7,white,white);
+ card(619,389,14,18,light?white:muted,white);
+ for(int i=0;i<3;i++)box(636,390+i*7,8,2,white);
+ card(720,385,26,26,white,white);card(723,388,20,20,0x715ecf,0x715ecf);
+ box(732,390,2,9,white);box(732,398,7,2,white);
+ label(142,424,1,names[mode],cyan);
 }
 void *render(unsigned mode,unsigned t){
+ int bars=(mode>>24)&15;if(bars<1||bars>8)bars=5;
  if(mode&4){
-  home(mode&3,(mode&3)==3?0:t&31,mode&8,((mode>>8)&255)%24,((mode>>16)&255)%60);
+  home(mode&3,(mode&3)==3?0:t&31,mode&8,((mode>>8)&255)%24,((mode>>16)&255)%60,((t>>8)&255)%100,bars,(t>>16)&1);
   return pixels;
  }
  mode&=3;t&=31;
@@ -172,20 +200,20 @@ void *render(unsigned mode,unsigned t){
  }
  label(266,230,3,"EV",hue);label(231,302,2,"ELETTRICO",gray);
  box(529,200,112,80,gray);box(533,204,104,72,0x101c31);
- for(int j=0;j<8;j++)box(539+j*12,211,8,58,j<5?0x57e6b2:0x304364);
+ for(int j=0;j<8;j++)box(539+j*12,211,8,58,j<bars?0x57e6b2:0x304364);
  label(539,302,2,"BATTERIA",gray);
- for(int i=0;i<4;i++){
-  box(24+i*190,392,182,62,i==mode?hue:0x1b2743);
-  label(52+i*190,416,2,names[i],i==mode?0x111932:white);
- }
+ card(24,388,752,66,0x252955,0x181a38);
+ label(48,410,3,names[mode],hue);
+ const char *status[]={"BATTERIA IN USO","TRAZIONE MISTA","BATTERIA IN RICARICA","NESSUN FLUSSO"};
+ label(414,415,2,status[mode],white);
  return pixels;
 }
 #ifndef CORE_ONLY
 #include <stdio.h>
 int main(void){
- int m,t,h,n;
- while((m=getchar())!=EOF && (t=getchar())!=EOF && (h=getchar())!=EOF && (n=getchar())!=EOF){
-  if(fwrite(render(m|(h<<8)|(n<<16),t),1,sizeof pixels,stdout)!=sizeof pixels||fflush(stdout))return 1;
+ int m,t,h,n,v,b;
+ while((m=getchar())!=EOF && (t=getchar())!=EOF && (h=getchar())!=EOF && (n=getchar())!=EOF && (v=getchar())!=EOF && (b=getchar())!=EOF){
+  if(fwrite(render(m|(h<<8)|(n<<16)|((unsigned)b<<24),t|((v&127)<<8)|((v>>7)<<16)),1,sizeof pixels,stdout)!=sizeof pixels||fflush(stdout))return 1;
  }
  return 0;
 }
@@ -203,33 +231,51 @@ def test(frame):
     a=frame(4,0)
     assert a!=frame(4,8) and a!=frame(12,0) and frame(7,0)==frame(7,8)
     assert hit(True,410,405)=="hybrid" and hit(False,680,33)=="home"
-    assert hit(True,550,402)=="next" and hit(True,700,400)=="lights"
-    assert hit(False,420,402)==2 and hit(True,370,400) is None
-    Path("preview/home.ppm").write_bytes(b"P6\\n800 480\\n255\\n"+a)
+    assert hit(True,550,402)=="play" and hit(True,610,400)=="lights"
+    assert hit(False,420,402) is None and hit(True,370,400) is None
+    assert [trip(i*6000)[0] for i in range(4)]==[0,1,2,3]
+    Path("preview/home.ppm").write_bytes(b"P6\n800 480\n255\n"+a)
     print("PASS - Home, touch zones, lights and 4 hybrid modes")
 
 def hit(home,x,y):
     if home:
-        if 376<=x<784 and 363<=y<464 and (x-376)%138<132:
-            return ("hybrid","next","lights")[(x-376)//138]
+        if 4<=x<48 and 52<=y<464:
+            return ("hybrid","play","lights","home")[(y-52)//103]
+        if 376<=x<784 and 363<=y<464:
+            return ("hybrid","play","lights","clock")[(x-376)//102]
         if 376<=x<784 and 188<=y<349:
-            return "hybrid"
+            return "play" if x<520 or y<278 else ("prev" if x<604 else "next" if x>=692 else "play")
+        if 53<=x<358 and 52<=y<464: return "hybrid"
     elif 630<=x<770 and 10<=y<64:
         return "home"
-    elif 392<=y<454 and 24<=x<784 and (x-24)%190<182:
-        return (x-24)//190
+
+def trip(ms):
+    """Simulated sensors. The display never commands the powertrain."""
+    t=(ms%24000)/1000
+    kw=12 if t<6 else 8 if t<12 else -15 if t<18 else 0
+    thermal=6<=t<12
+    mode=2 if kw<0 else 1 if thermal else 0 if kw>0 else 3
+    speed=round(t*5 if t<6 else 30+(t-6)*4 if t<12 else 54-(t-12)*9 if t<18 else 0)
+    soc=68-t if t<6 else 62-(t-6)*.5 if t<12 else 59+(t-12)*1.5 if t<18 else 68
+    return mode,speed,round(soc*.08)
 
 def window(frame):
     import pygame as pg
     pg.display.init()
     screen=pg.display.set_mode((800,480))
-    pg.display.set_caption("Yaris ARM demo | H home | 1-4 modes | Space auto | Esc")
+    pg.display.set_caption("Yaris ARM demo | H home | I monitor | Esc")
     clock=pg.time.Clock()
     mode=0
     home=True
     lights=True
-    auto=True
-    last=pg.time.get_ticks()
+    start=pg.time.get_ticks()
+    tracks=[p for p in (Path.home()/"Music").glob("*") if p.suffix.lower() in (".mp3",".ogg",".wav") and p.is_file()]
+    index=0
+    paused=started=short_clock=False
+    notice=""
+    until=0
+    pg.font.init()
+    font=pg.font.Font(None,20)
     old_home=home
     overlay=None
     while True:
@@ -238,14 +284,8 @@ def window(frame):
             if e.type==pg.QUIT or (e.type==pg.KEYDOWN and e.key==pg.K_ESCAPE):
                 pg.quit()
                 return
-            if e.type==pg.KEYDOWN and e.key==pg.K_SPACE:
-                auto=not auto
-                last=now
-            if e.type==pg.KEYDOWN and e.key==pg.K_h:
-                home=True
-            if e.type==pg.KEYDOWN and pg.K_1<=e.key<=pg.K_4:
-                mode=e.key-pg.K_1
-                auto=False
+            if e.type==pg.KEYDOWN and e.key in (pg.K_h,pg.K_i):
+                home=e.key==pg.K_h
             if e.type==pg.FINGERDOWN:
                 action=hit(home,int(e.x*800),int(e.y*480))
             elif e.type==pg.MOUSEBUTTONDOWN and e.button==1 and not getattr(e,"touch",False):
@@ -255,21 +295,39 @@ def window(frame):
             if action=="home": home=True
             elif action=="hybrid": home=False
             elif action=="lights": lights=not lights
-            elif action=="next":
-                mode=(mode+1)%4
-                auto=False
-            elif isinstance(action,int):
-                mode=action
-                auto=False
-        if auto and now-last>=5000:
-            mode=(mode+1)%4
-            last=now
+            elif action=="clock": short_clock=not short_clock
+            elif action in ("play","prev","next"):
+                until=now+3000
+                if not tracks:
+                    notice="Aggiungi brani in ~/Music"
+                    continue
+                try:
+                    if not pg.mixer.get_init(): pg.mixer.init()
+                    music=pg.mixer.music
+                    if action=="play" and started and (paused or music.get_busy()):
+                        if paused: music.unpause()
+                        else: music.pause()
+                        paused=not paused
+                    else:
+                        index=(index+{"prev":-1,"next":1,"play":0}[action])%len(tracks)
+                        music.load(str(tracks[index]))
+                        music.play()
+                        started,paused=True,False
+                    notice=tracks[index].stem[:27]
+                except pg.error:
+                    notice="Audio non disponibile"
+                    started=False
+        mode,speed,bars=trip(now-start)
         if home!=old_home:
             overlay=screen.copy()
             switched=now
             old_home=home
-        data=frame(mode+(4+8*lights if home else 0),(now//18)%32)
+        playing=started and not paused and pg.mixer.music.get_busy()
+        data=frame(mode+(4+8*lights if home else 0),(now//18)%32,speed+128*int(playing),bars,short_clock)
         screen.blit(pg.image.frombuffer(data,(800,480),"RGB"),(0,0))
+        if home and now<until:
+            pg.draw.rect(screen,(38,27,83),(530,237,245,30))
+            screen.blit(font.render(notice,True,(242,240,255)),(538,244))
         if overlay is not None:
             elapsed=now-switched
             if elapsed<220:
@@ -315,9 +373,9 @@ def main():
     with subprocess.Popen([emulator,str(exe)],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
         import time
         testing=True
-        def frame(mode,t):
+        def frame(mode,t,speed=48,bars=5,short_clock=False):
             tm=time.gmtime(0) if testing else time.localtime()
-            proc.stdin.write(bytes([mode,t,tm.tm_hour,tm.tm_min]))
+            proc.stdin.write(bytes([mode,t,(tm.tm_hour%12 or 12) if short_clock else tm.tm_hour,tm.tm_min,speed,bars]))
             proc.stdin.flush()
             data=proc.stdout.read(SIZE)
             if len(data)!=SIZE:
