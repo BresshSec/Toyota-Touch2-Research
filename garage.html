@@ -1,0 +1,126 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yaris • Garage 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e16;color:#eef6ff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}
+main{width:min(100vw,800px);background:radial-gradient(ellipse at 50% 62%,#43546a,#162232 55%,#101924 85%);position:relative;overflow:hidden}
+header,footer{display:flex;align-items:center;gap:10px;padding:14px 20px}header{position:absolute;width:100%;pointer-events:none;z-index:1}strong{letter-spacing:3px}small{color:#aac0d7;margin-left:auto}
+canvas{display:block;width:100%;touch-action:none;cursor:grab}footer{background:#101a28;min-height:80px;flex-wrap:wrap}
+button,input{cursor:pointer;border:1px solid #405065;background:#1a293b;color:white;border-radius:12px;padding:12px;font:inherit}
+button[aria-pressed=true]{color:#10202c;background:#93e8ee}input{width:46px;height:44px;padding:4px}#reset{margin-left:auto}
+@media(max-width:600px){header,footer{padding:8px;gap:5px;font-size:12px}button{padding:8px}input{height:34px}}
+</style>
+<main><header><strong>YARIS <span style="color:#91dfe4">HYBRID</span></strong><small>STUDIO 3D　/　SIMULAZIONE</small></header>
+<canvas width="800" height="400" aria-label="Modello 3D ruotabile trascinando"></canvas>
+<footer><input type="color" value="#59b9df" aria-label="Vernice"><button id="lights">Fari</button><button id="doors">Porte anteriori</button><button id="spin">Ruota</button><button id="reset">Ripristina</button></footer></main>
+<script>
+'use strict';
+const $=q=>document.querySelector(q), c=$('canvas'),g=c.getContext('2d'),{sin,cos,PI}=Math;
+let yaw=.70,pitch=.24,door=0,paint,faces=[],drag,frame,last;
+const glass='#203247',black='#111923',rim='#cbd7e2',on=id=>$(id).ariaPressed==='true';
+function project([x,y,z]){
+ const d=x*sin(yaw)+z*cos(yaw),h=y-.70,depth=d*cos(pitch)+h*sin(pitch),s=1120/(8-depth);
+ return [400+s*(z*sin(yaw)-x*cos(yaw)),218+s*(d*sin(pitch)-h*cos(pitch)),depth];
+}
+function tint(col,k){
+ const n=parseInt(col.slice(1),16);
+ return 'rgb('+[16,8,0].map(i=>Math.min(255,Math.round(((n>>i)&255)*k))).join(',')+')';
+}
+function face(points,color,k=1,bias=0){
+ const p=points.map(project);
+ faces.push([p.reduce((v,a)=>v+a[2],0)/p.length+bias,p,tint(color,k)]);
+}
+function wheel(x,s){
+ const pt=(a,r,z)=>[x+r*cos(a),.324+r*sin(a),s*z];
+ for(let i=0;i<32;i++){
+  const a=i*PI/16,b=a+PI/16;
+  face([pt(a,.32,.6),pt(b,.32,.6),pt(b,.32,.865),pt(a,.32,.865)],black,.7+.45*sin(a));
+  for(const [r,t,col] of [[.32,.226,'#171c25'],[.226,.202,rim],[.202,.061,i%4===0?rim:'#374553'],[.061,0,rim]])
+   face([pt(a,r,.867),pt(b,r,.867),pt(b,t,.867),pt(a,t,.867)],col,1+.12*sin(a),.012);
+ }
+}
+// Longitudinal stations in metres, nose to hatch. Roof and belt widths are half widths.
+const stations=[[1.95,.68,.53,.73],[1.84,.81,.69,.78],[1.48,.9,.76,.86],[.94,.97,.77,.86],[.75,1.08,.72,.86],[.19,1.43,.625,.85],[.02,1.48,.615,.85],[-.65,1.51,.61,.85],[-1.24,1.47,.62,.85],[-1.56,1.39,.65,.85],[-1.81,1.04,.74,.85],[-1.9,.86,.75,.80]];
+function model(){
+ paint=$('input').value;
+ for(let i=1;i<stations.length;i++){
+  const shape=([x,h,w,b],s)=>[[x,h,0],[x,h-.035,s*w],[x,Math.min(h-.105,.89-.052*x),s*b]];
+  for(const s of [-1,1]){
+   const a=shape(stations[i-1],s),b=shape(stations[i],s);
+   face([a[0],a[1],b[1],b[0]],i===5||i===10?glass:paint,1.23);
+   if(i<=4||i>=10)face([a[1],a[2],b[2],b[1]],paint,1.06);
+  }
+ }
+ for(const s of [-1,1]){
+  // Cut the arches into both sides
+  const xs=[-.906,-1.634,.876,1.604,-1.9,-1.7,-.93,-.16,.83,.89,1.65,1.84,1.95];
+  for(const x of [-1.27,1.24]){
+   wheel(x,s);
+   for(let j=0;j<=16;j++)xs.push(x+.365*cos(j*PI/16));
+  }
+  const low=x=>{let d=Math.min(Math.abs(x+1.27),Math.abs(x-1.24));return d<.3649?.324+Math.sqrt(Math.max(0,.365**2-d*d)):.185};
+  const width=x=>.854-Math.max(0,x-1.56)*.32-Math.max(0,-x-1.6)*.18;
+  const high=x=>Math.min(.89-.052*x,.575+(1.95-x)*.94,.755+(x+1.9)*.74);
+  xs.sort((a,b)=>a-b);
+  for(let i=1;i<xs.length;i++){
+   let x=xs[i-1],u=xs[i];
+   if(x>=-.16&&u<=.83){
+    face([[x,.185,s*.85],[u,.185,s*.85],[u,.89,s*.85],[x,.925,s*.85]],black,1,-.04);continue;
+   }
+   face([[x,low(x),s*width(x)],[u,low(u),s*width(u)],[u,high(u),s*width(u)],[x,high(x),s*width(x)]],paint,.83);
+  }
+  function panel(path,col,front=false,bias=.035){
+   const a=front?door*1.04:0;
+   face(path.map(([x,y,z=.859])=>[.83+(x-.83)*cos(a),y,s*(z+(.83-x)*sin(a))]),col,1,bias);
+  }
+  panel([[-1.69,.955],[-1.23,1.44,.63],[-.13,1.46,.625],[-.13,.895]],paint);
+  panel([[-1.5,1.01,.818],[-1.21,1.37,.67],[-.25,1.395,.67],[-.25,.961,.84]],glass,false,.075);
+  panel([[-.16,.88],[.83,.85],[.17,1.425,.64],[-.16,1.46,.625]],black,false,-.03);
+  panel([[.83,.85],[.75,1.045,.72],[.19,1.395,.625],[.12,1.405,.63]],paint);
+  panel([[-.16,.22],[.83,.22],[.83,.87],[-.16,.929]],paint,true,.09);
+  panel([[-.16,.929],[.83,.87],[.17,1.425,.64],[-.16,1.46,.625]],paint,true,.1);
+  panel([[-.105,.956,.84],[.695,.912,.84],[.13,1.367,.675],[-.105,1.39,.67]],glass,true,.18);
+  for(const x of [-1.06,-.07])panel([[x,.805],[x+.16,.805],[x+.16,.838],[x,.838]],rim,x>-.5,.14);
+  panel([[.59,.885,.99],[.76,.895,1.03],[.77,.975,1.02],[.64,1,.97]],black,true,.19);
+  panel([[-1.865,.76,.83],[-1.58,.82,.862],[-1.7,1.15,.77],[-1.81,1.02,.798]],'#f33d55',false,.12);
+ }
+ for(const s of [-1,1]){
+  const end=(p,col,k=.03)=>face(p.map(([z,y])=>[s>0?1.95:-1.9,y,z]),col,1,k);
+  end([[-.74,.19],[.74,.19],[.74,.59],[.53,.653],[0,.69],[-.53,.653],[-.74,.59]],paint);
+  if(s<0){end([[-.79,.19],[.79,.19],[.79,.76],[0,.86],[-.79,.76]],paint);end([[-.26,.4],[.26,.4],[.26,.52],[-.26,.52]],rim,.1)}
+  else{
+   end([[-.59,.23],[.59,.23],[.38,.527],[-.38,.527]],black,.12);
+   end([[-.235,.32],[.235,.32],[.235,.42],[-.235,.42]],rim,.18);
+   end([[-.53,.618],[.53,.618],[0,.517]],black,.14);
+   for(const side of [-1,1])face([[1.965,.558,.28*side],[1.966,.565,.72*side],[1.78,.759,.79*side],[1.947,.65,.49*side]],on('#lights')?'#fffbd9':'#b4d2e7',1,.16);
+  }
+  end([[-.055,.565],[0,.63],[.055,.565],[0,.515]],'#51b8ff',.24);
+ }
+}
+function draw(){
+ g.clearRect(0,0,800,400);faces=[];
+ g.save();g.translate(400,326);g.scale(1,.19);
+ const sh=g.createRadialGradient(0,0,0,0,0,318);sh.addColorStop(0,'#000c');sh.addColorStop(1,'#0000');g.fillStyle=sh;g.fillRect(-320,-320,640,640);g.restore();
+ model();
+ for(const [,p,col] of faces.sort((a,b)=>a[0]-b[0])){
+  g.beginPath();for(const [x,y] of p)g.lineTo(x,y);g.closePath();g.strokeStyle=g.fillStyle=col;g.lineWidth=.85;g.fill();g.stroke();
+ }
+ if(on('#lights')&&sin(yaw)>.25)for(const z of [-.56,.56]){
+  const [x,y]=project([1.98,.61,z]),l=g.createRadialGradient(x,y,0,x,y,49);l.addColorStop(0,'#fffffcee');l.addColorStop(1,'#bdeeff00');g.fillStyle=l;g.fillRect(x-50,y-50,100,100);
+ }
+}
+function tick(now){
+ frame=0;let dt=Math.min(.06,(now-last)/1000||0);last=now;
+ if(on('#spin'))yaw+=dt*.48;
+ const target=+on('#doors');door+=Math.sign(target-door)*Math.min(dt*1.7,Math.abs(target-door));draw();
+ if(on('#spin')||door!==target)start();
+}
+function start(){if(!frame)frame=requestAnimationFrame(tick)}
+for(const id of ['#spin','#lights','#doors']){
+ $(id).ariaPressed='false';$(id).onclick=()=>{$(id).ariaPressed=String(!on(id));start()};
+}
+$('#reset').onclick=()=>{yaw=.70;pitch=.24;$('input').value='#59b9df';for(const el of document.querySelectorAll('[aria-pressed]'))el.ariaPressed='false';start()};
+$('input').oninput=start;
+c.onpointerdown=e=>{drag=e;c.setPointerCapture(e.pointerId);$('#spin').ariaPressed='false'};
+c.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag.clientX)*6/c.clientWidth;pitch=Math.max(.07,Math.min(.46,pitch+(e.clientY-drag.clientY)*2/c.clientWidth));drag=e;start()}};
+c.onlostpointercapture=()=>drag=null;
+draw();
+</script></html>
