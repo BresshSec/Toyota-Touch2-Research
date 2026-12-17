@@ -7,10 +7,18 @@ canvas{display:block;width:100%;touch-action:none;cursor:grab}footer{background:
 button,input{cursor:pointer;border:1px solid #405065;background:#1a293b;color:white;border-radius:12px;padding:12px;font:inherit}
 button[aria-pressed=true]{color:#10202c;background:#93e8ee}input{width:46px;height:44px;padding:4px}#reset{margin-left:auto}
 @media(max-width:600px){header,footer{padding:8px;gap:5px;font-size:12px}button{padding:8px}input{height:34px}}
+[hidden]{display:none!important}main{padding-bottom:60px}nav{position:absolute;bottom:0;display:flex;width:100%;height:60px;background:#0d1521;padding:5px;gap:4px}nav button{flex:1;background:transparent;border:none}button[aria-pressed=true]{background:var(--accent);color:#08121b}strong span,a{color:var(--accent)!important}canvas{height:auto;max-height:340px;object-fit:contain}article{height:420px;padding:64px 8% 0;background:#142133}#driver{width:165px;padding:8px}audio,meter{width:100%}#track{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#flow{font-size:clamp(18px,4vw,32px);color:var(--accent)}iframe{width:100%;height:374px;border:none}#external{height:420px;text-align:center}button:disabled{opacity:.5}footer{min-height:80px;padding:10px;gap:6px}footer button{padding:10px}#reset{margin-left:0}#online{margin-left:auto}footer input{margin-left:6px}@media(max-width:600px){nav button{font-size:12px;padding:4px}article{padding:50px 5% 0}footer{padding:5px}}
 </style>
 <main><header><strong>YARIS <span style="color:#91dfe4">HYBRID</span></strong><small>GRAFITE　/　SIMULAZIONE</small></header>
 <canvas width="800" height="400" aria-label="Modello 3D ruotabile trascinando"></canvas>
-<footer><input type="color" value="#58595e" aria-label="Vernice"><button id="lights">Fari</button><button id="doors">Porte anteriori</button><button id="spin">Ruota</button><button id="reset">Ripristina</button></footer></main>
+<footer><input type="color" value="#58595e" aria-label="Vernice"><button id="lights">Fari</button><button id="doors">Porte anteriori</button><button id="spin">Ruota</button><button id="reset">Reset 3D</button><button id="online">Sketchfab ↗</button></footer><section id="dash">
+<nav><button data-tab="car">Yaris</button><button data-tab="music">Musica</button><button data-tab="energy">Ibrido</button><button data-tab="phone">Telefono</button><button data-tab="options">Profilo</button></nav>
+<article id="music" hidden><h2>La tua musica</h2><button id="pick">Scegli brani</button><input id="tracks" type="file" accept="audio/*" multiple hidden><p id="track">Nessun brano selezionato</p><audio controls></audio><p><button id="back">Precedente</button> <button id="next">Successivo</button></p></article>
+<article id="energy" hidden><h2>Energia · Demo</h2><p id="flow">Batteria → Motore → Ruote</p><meter value="66" max="100"></meter><p id="battery">66% simulato</p><button id="cycle">Cambia scenario</button></article>
+<article id="phone" hidden><h2>Telefono · Demo</h2><p id="line">Nessun dispositivo collegato</p><button id="pair">Simula collegamento</button><button id="call" disabled>Simula chiamata</button><p>Solo simulazione, senza accesso a Bluetooth o contatti.</p></article>
+<article id="options" hidden><h2>Profilo locale</h2><label>Nome <input id="driver" maxlength="16"></label> <label>Accento <input type="color" id="accent" value="#91dfe4"></label><p><button id="save">Salva profilo</button> <button id="undo">Versione precedente</button></p><p id="status">Il ripristino riguarda solo il profilo nel browser.</p><a href="models.html">Apri un GLB locale</a></article>
+</section>
+<div id="external" hidden><iframe title="Yaris MK3 di Merc_TV" allow="fullscreen; autoplay"></iframe><div><a href="https://sketchfab.com/models/a735fe6fe72049299c186e5db62a8d23" target="_blank" rel="noopener">Merc_TV · Yaris MK3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div></main>
 <script>
 'use strict';
 const $=q=>document.querySelector(q), c=$('canvas'),g=c.getContext('2d'),{sin,cos,PI}=Math;
@@ -22,12 +30,63 @@ function project([x,y,z]){
  const d=x*sin(yaw)+z*cos(yaw),h=y-.70,depth=d*cos(pitch)+h*sin(pitch),s=1120/(8-depth);
  return [400+s*(z*sin(yaw)-x*cos(yaw)),218+s*(d*sin(pitch)-h*cos(pitch)),depth];
 }
+// Depth-tested rendering, with the original 2D painter as a fallback.
+const surface=document.createElement('canvas');
+surface.width=1600;surface.height=800;
+const gl=surface.getContext('webgl',{antialias:true,alpha:true});
+let batch=[];
+if(gl){
+ const program=gl.createProgram();
+ function shader(type,src){
+  const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+  gl.attachShader(program,sh);
+ }
+ shader(gl.VERTEX_SHADER,`
+ attribute vec3 pos,rgb;
+ attribute vec2 finish;
+ varying vec3 color;
+ varying vec2 material;
+ void main(){
+  gl_Position=vec4(pos.x/400.-1.,1.-pos.y/200.,-pos.z/4.,1.);
+  color=rgb;material=finish;
+ }`);
+ shader(gl.FRAGMENT_SHADER,`
+ precision mediump float;
+ varying vec3 color;
+ varying vec2 material;
+ void main(){
+  float y=material.x;
+  vec3 c=color;
+  if(material.y>1.5)c*=.65+smoothstep(.88,1.52,y)*1.48;
+  else if(material.y>.5){
+   float band=(y-.885)*17.;
+   c*=.64+.44*smoothstep(.35,.91,y)+.52*smoothstep(1.12,1.55,y);
+   c+=vec3(.135,.15,.17)*exp(-band*band)+vec3(.06)*exp(-abs(y-.26)*35.);
+  }
+  gl_FragColor=vec4(c,1.);
+ }`);
+ gl.linkProgram(program);gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+ for(const [name,n,offset] of [['pos',3,0],['rgb',3,12],['finish',2,24]]){
+  const i=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(i);
+  gl.vertexAttribPointer(i,n,gl.FLOAT,false,32,offset);
+ }
+}
+function mesh(points,p,color,k,bias){
+ const n=parseInt(color.slice(1),16),m=color===paint?1:color===glass?2:0;
+ for(let j=2;j<p.length;j++)for(const i of [0,j-1,j]){
+  const [x,y,z]=p[i];
+  batch.push(x,y,z+bias*.24,(n>>16)*k/255,(n>>8&255)*k/255,(n&255)*k/255,points[i][1],m);
+ }
+}
 function tint(col,k){
  const n=parseInt(col.slice(1),16);
  return 'rgb('+[16,8,0].map(i=>Math.min(255,Math.round(((n>>i)&255)*k))).join(',')+')';
 }
 function face(points,color,k=1,bias=0){
  const p=points.map(project);
+ if(gl)return mesh(points,p,color,k,bias);
  let fill=tint(color,k);
  if(color===paint||color===glass){
   const center=points.reduce((a,b)=>a.map((v,i)=>v+b[i]/points.length),[0,0,0]);
@@ -41,9 +100,11 @@ function wheel(x,s){
  const pt=(a,r,z)=>[x+r*cos(a),.324+r*sin(a),s*z];
  for(let i=0;i<40;i++){
   const a=i*PI/20,b=a+PI/20;
+  face([[x,.324,s*.60],pt(a,.32,.6),pt(b,.32,.6)],black);
   face([pt(a,.32,.6),pt(b,.32,.6),pt(b,.32,.865),pt(a,.32,.865)],black,.7+.45*sin(a));
   for(const [r,t,col] of [[.32,.226,'#171c25'],[.226,.202,rim],[.202,.061,i%8<3?rim:'#374553'],[.061,0,rim]])
    face([pt(a,r,.867),pt(b,r,.867),pt(b,t,.867),pt(a,t,.867)],col,1+.12*sin(a),.012);
+  for(const [r,t,col] of [[.18,.076,"#181e25"],[.044,0,"#535963"]])if(r<.1||i%8>=3)face([pt(a,r,.869),pt(b,r,.869),pt(b,t,.869),pt(a,t,.869)],col,1,.022);
  }
 }
 // Longitudinal stations in metres, nose to hatch. Roof and belt widths are half widths.
@@ -54,7 +115,11 @@ function model(){
   const shape=([x,h,w,b],s)=>[[x,h,0],[x,h-.035,s*w],[x,Math.min(h-.105,.89-.052*x),s*b]];
   for(const s of [-1,1]){
    const a=shape(stations[i-1],s),b=shape(stations[i],s);
-   face([a[0],a[1],b[1],b[0]],i===5||i===10?glass:paint,1.23,i===10?.12:0);
+   const arc=(p,t)=>[p[0][0],p[0][1]-.035*t*t,p[1][2]*t];
+   for(let j=0;j<10;j++){
+    const t=j/10,u=t+.1;
+    face([arc(a,t),arc(a,u),arc(b,u),arc(b,t)],i===5||i===10?glass:paint,1.14-.21*t*t);
+   }
    if(i<=4||i>=10)face([a[1],a[2],b[2],b[1]],paint,1.06);
   }
  }
@@ -63,6 +128,11 @@ function model(){
   const xs=[-.906,-1.634,.876,1.604,-1.9,-1.7,-.93,-.16,.83,.89,1.65,1.84,1.95];
   for(const x of [-1.27,1.24]){
    wheel(x,s);
+   for(let j=0;j<36;j++){
+    const lip=(a,r)=>[x+r*cos(a),.324+r*sin(a),s*(r>.37?.858:.873)];
+    const a=PI*j/36,b=PI*(j+1)/36;
+    face([lip(a,.348),lip(b,.348),lip(b,.384),lip(a,.384)],paint,1+.32*sin(a),.06);
+   }
    for(let j=0;j<=16;j++)xs.push(x+.365*cos(j*PI/16));
   }
   const low=x=>{let d=Math.min(Math.abs(x+1.27),Math.abs(x-1.24));return d<.3649?.324+Math.sqrt(Math.max(0,.365**2-d*d)):.185};
@@ -80,22 +150,25 @@ function model(){
    const a=front?door*1.04:0;
    face(path.map(([x,y,z=.859])=>[.83+(x-.83)*cos(a),y,s*(z+(.83-x)*sin(a))]),col,1,bias);
   }
-  panel([[-1.79,.955],[-1.42,1.44,.63],[-.13,1.46,.625],[-.13,.895]],paint);
+  panel([[-1.81,1.005,.741],[-1.56,1.355,.65],[-1.24,1.435,.62],[-.65,1.475,.61],[.02,1.445,.615],[-.13,1.4,.63],[-1.42,1.35,.67]],paint);
+  panel([[-1.79,.955],[-1.42,1.44,.63],[-.13,1.442,.625],[-.13,.895]],paint);
   panel([[-1.5,1.01,.818],[-1.21,1.37,.67],[-.25,1.395,.67],[-.25,.961,.84]],glass,false,.075);
-  panel([[-.16,.88],[.83,.85],[.17,1.425,.64],[-.16,1.46,.625]],black,false,-.03);
+  panel([[-.16,.88],[.83,.85],[.17,1.425,.64],[-.16,1.445,.625]],black,false,-.03);
   panel([[.83,.85],[.75,1.045,.72],[.19,1.395,.625],[.12,1.405,.63]],paint);
   panel([[-.16,.22],[.83,.22],[.83,.87],[-.16,.929]],paint,true,.09);
   panel([[-.16,.929],[.83,.87],[.17,1.425,.64],[-.16,1.46,.625]],paint,true,.1);
   panel([[-.105,.956,.84],[.695,.912,.84],[.13,1.367,.675],[-.105,1.39,.67]],glass,true,.18);
   for(const x of [-1.06,-.07])panel([[x,.805],[x+.16,.805],[x+.16,.838],[x,.838]],rim,x>-.5,.14);
+  panel([[.63,.88,.79],[.73,.89,.79],[.75,.95,1.015],[.64,.94,1.015]],black,true,.14);
+  panel([[.645,.914,.84],[.655,.91,1.02],[.69,.975,1.06],[.72,1.005,.9]],paint,true,.17);
   panel([[.59,.885,.99],[.76,.895,1.03],[.77,.975,1.02],[.64,1,.97]],black,true,.19);
-  panel([[-1.91,.73,.81],[-1.64,.8,.86],[-1.55,1.01,.807],[-1.84,.96,.798]],on('#lights')?'#ff263f':'#a3213a',false,.12);
+  panel([[-1.91,.73,.81],[-1.64,.8,.86],[-1.55,.97,.875],[-1.91,.934,.815]],on('#lights')?'#ff263f':'#a3213a',false,.29);
  }
  for(const s of [-1,1]){
   const end=(p,col,k=.03)=>face(p.map(([z,y])=>[s>0?1.95:-1.9,y,z]),col,1,k);
   end([[-.74,.19],[.74,.19],[.74,.59],[.53,.653],[0,.69],[-.53,.653],[-.74,.59]],paint);
   if(s<0){
-   end([[-.79,.19],[.79,.19],[.79,.76],[0,.86],[-.79,.76]],paint,.06);
+   end([[-.79,.19],[.79,.19],[.80,.84],[0,.862],[-.80,.84]],paint,.06);
    end([[-.74,.19],[.74,.19],[.68,.275],[-.68,.275]],black,.14);
    end([[-.51,.77],[.51,.77],[.39,.46],[-.39,.46]],'#32353b',.15);
    end([[-.29,.53],[.29,.53],[.29,.68],[-.29,.68]],rim,.23);
@@ -105,6 +178,13 @@ function model(){
     end([[z*.52,.82],[z*.77,.84],[z*.77,.87],[z*.54,.86]],'#ff8591',.26);
     end([[z*.56,.23],[z*.69,.23],[z*.69,.27],[z*.56,.27]],'#c83543',.25);
    }
+   face([[-1.59,1.385,-.645],[-1.59,1.385,.645],[-1.46,1.43,.625],[-1.46,1.43,-.625]],paint,1.05,.08);
+   face([[-1.6,1.372,-.246],[-1.6,1.372,.246],[-1.59,1.39,.246],[-1.59,1.39,-.246]],on('#lights')?'#ff263f':'#862438',1,.15);
+   for(let j=0;j<20;j++){
+    const badge=a=>[.068*cos(a),.804+.034*sin(a)];
+    end([[0,.804],badge(j*PI/10),badge((j+1)*PI/10)],rim,.28);
+   }
+   end([[-.05,.805],[0,.826],[.05,.805],[0,.784]],'#306b91',.32);
    face([[-1.84,1.08,-.43],[-1.84,1.08,.14],[-1.83,1.108,.16],[-1.83,1.108,-.43]],black,1,.54);
    face([[-1.33,1.46,0],[-1.37,1.46,0],[-1.52,1.71,0]],black,1,.1);
   }
@@ -121,7 +201,12 @@ function draw(){
  g.clearRect(0,0,800,400);faces=[];
  g.save();g.translate(400,326);g.scale(1,.19);
  const sh=g.createRadialGradient(0,0,0,0,0,318);sh.addColorStop(0,'#000c');sh.addColorStop(1,'#0000');g.fillStyle=sh;g.fillRect(-320,-320,640,640);g.restore();
- model();
+ batch.length=0;model();
+ if(gl){
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(batch),gl.DYNAMIC_DRAW);
+  gl.drawArrays(gl.TRIANGLES,0,batch.length/8);g.drawImage(surface,0,0,800,400);
+ }
  for(const [,p,col] of faces.sort((a,b)=>a[0]-b[0])){
   g.beginPath();for(const [x,y] of p)g.lineTo(x,y);g.closePath();g.strokeStyle=g.fillStyle=col;g.lineWidth=.85;g.fill();g.stroke();
  }
@@ -145,4 +230,62 @@ c.onpointerdown=e=>{drag=e;c.setPointerCapture(e.pointerId);$('#spin').ariaPress
 c.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag.clientX)*6/c.clientWidth;pitch=Math.max(.07,Math.min(.46,pitch+(e.clientY-drag.clientY)*2/c.clientWidth));drag=e;start()}};
 c.onlostpointercapture=()=>drag=null;
 draw();
+
+const tabs=document.querySelectorAll('nav button'),audio=$('audio');
+let files=[],song=0,source='',scenario=0,connected=false,calling=false;
+function tab(name){
+ const car=name==='car';
+ if(!car&&on('#spin'))$('#spin').click();
+ c.hidden=!car;$('footer').hidden=!car;
+ $('#external').hidden=true;$('header').hidden=false;
+ document.querySelectorAll('article').forEach(el=>el.hidden=el.id!==name);
+ tabs.forEach(b=>b.ariaPressed=String(b.dataset.tab===name));
+}
+tabs.forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$('#online').onclick=()=>{
+ tab('car');c.hidden=true;$('footer').hidden=true;$('header').hidden=true;
+ $('#external').hidden=false;
+ if(!$('iframe').src)$('iframe').src='https://sketchfab.com/models/a735fe6fe72049299c186e5db62a8d23/embed';
+};
+$('#pick').onclick=()=>$('#tracks').click();
+function play(i){
+ if(!files.length)return $('#tracks').click();
+ song=(i+files.length)%files.length;
+ if(source)URL.revokeObjectURL(source);
+ audio.src=source=URL.createObjectURL(files[song]);
+ $('#track').textContent=files[song].name;
+ audio.play().catch(()=>$('#track').textContent='Riproduzione non disponibile');
+}
+$('#tracks').onchange=e=>{if(e.target.files.length){files=Array.from(e.target.files);play(0)}};
+$('#back').onclick=()=>play(song-1);$('#next').onclick=audio.onended=()=>play(song+1);
+$('#cycle').onclick=()=>{
+ scenario=(scenario+1)%3;
+ $('#flow').textContent=['Batteria → Motore → Ruote','Ruote → Generatore → Batteria','Benzina + Batteria → Ruote'][scenario];
+ $('meter').value=[66,74,59][scenario];$('#battery').textContent=$('meter').value+'% simulato';
+};
+$('#pair').onclick=()=>{
+ connected=!connected;calling=false;$('#call').disabled=!connected;$('#call').textContent='Simula chiamata';
+ $('#line').textContent=connected?'Telefono demo collegato':'Nessun dispositivo collegato';
+ $('#pair').textContent=connected?'Disconnetti':'Simula collegamento';
+};
+$('#call').onclick=()=>{calling=!calling;$('#line').textContent=calling?'Chiamata demo in corso':'Telefono demo collegato';$('#call').textContent=calling?'Termina':'Simula chiamata'};
+const key='garage.profile.v1',defaults={name:profile||'Pilota',accent:'#91dfe4',color:'#58595e'};
+let state={current:defaults,previous:null};
+function apply(v){
+ $('#driver').value=v.name;$('#accent').value=v.accent;$('input').value=v.color;
+ $('small').textContent=$('#driver').value+'  /  DEMO';
+ document.documentElement.style.setProperty('--accent',$('#accent').value);
+ $('#undo').disabled=!state.previous;start();
+}
+try{state=JSON.parse(localStorage.getItem(key))||state}catch{}
+apply({...state.current,name:profile||state.current.name});
+function commit(v){
+ const next={current:v,previous:state.current};
+ try{localStorage.setItem(key,JSON.stringify(next))}
+ catch{$('#status').textContent='Salvataggio locale bloccato dal browser';return}
+ state=next;apply(v);$('#status').textContent='Profilo aggiornato solo nel browser';
+}
+$('#save').onclick=()=>commit({name:$('#driver').value.trim()||'Pilota',accent:$('#accent').value,color:$('input').value});
+$('#undo').onclick=()=>{if(state.previous)commit(state.previous)};
+tab('car');
 </script></html>
