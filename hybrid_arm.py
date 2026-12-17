@@ -65,7 +65,7 @@ static void card(int x,int y,int w,int h,unsigned a,unsigned b){
 }
 static void home(int mode,int t,int light,int hour,int minute,int speed,int bars,int playing){
  const unsigned white=0xf5f4ff,cyan=0x65eaff,muted=0xbcbdeb;
- const char *names[]={"ELETTRICO","COMBINATO","RECUPERO","FERMO"};
+ const char *names[]={"ELETTRICO","COMBINATO","RECUPERO","FERMO","BENZINA"};
  box(0,0,800,480,0x0d1029);
  label(24,18,2,"YARIS",white);label(100,18,2,"HYBRID",cyan);
  label(631,18,2,"ARM    DEMO",muted);
@@ -166,15 +166,16 @@ static void home(int mode,int t,int light,int hour,int minute,int speed,int bars
 }
 void *render(unsigned mode,unsigned t){
  int bars=(mode>>24)&15;if(bars<1||bars>8)bars=5;
+ int petrol=mode&16;
  if(mode&4){
-  home(mode&3,(mode&3)==3?0:t&31,mode&8,((mode>>8)&255)%24,((mode>>16)&255)%60,((t>>8)&255)%100,bars,(t>>16)&1);
+  home(petrol?4:mode&3,(mode&3)==3?0:t&31,mode&8,((mode>>8)&255)%24,((mode>>16)&255)%60,((t>>8)&255)%100,bars,(t>>16)&1);
   return pixels;
  }
- mode&=3;t&=31;
+ mode=petrol?4:mode&3;t&=31;
  const unsigned white=0xeff5ff,gray=0x9aaec9,amber=0xffb354;
- unsigned hue=mode==2?0x55efba:mode==3?gray:0x68ddff;
+ unsigned hue=petrol?amber:mode==2?0x55efba:mode==3?gray:0x68ddff;
  int phase=mode==2?(int)t:-(int)t;
- const char *names[]={"ELETTRICO","COMBINATO","RECUPERO","FERMO"};
+ const char *names[]={"ELETTRICO","COMBINATO","RECUPERO","FERMO","BENZINA"};
  box(0,0,800,480,0x0c1226);
  box(24,78,752,292,0x15213a);
  label(32,26,3,"YARIS",white);label(142,26,3,"HYBRID",hue);
@@ -189,14 +190,14 @@ void *render(unsigned mode,unsigned t){
  unsigned power=mode==3?0:hue;
  flow(109,147,90,1,phase,power);
  flow(109,243,58,1,-phase,power);
- flow(109,237,482,0,phase,power);
- flow(109,177,154,0,phase,mode==1?amber:0);
+ flow(109,237,482,0,phase,petrol?0:power);
+ flow(109,177,154,0,phase,(mode==1||petrol)?amber:0);
  box(227,116,112,68,0x465775);
- for(int i=0;i<4;i++)box(236+i*25,126,18,44,mode==1&&((t/8+i)&1)?amber:0x23304c);
- label(356,139,2,"TERMICO",mode==1?amber:gray);
+ for(int i=0;i<4;i++)box(236+i*25,126,18,44,(mode==1||petrol)&&((t/8+i)&1)?amber:0x23304c);
+ label(356,139,2,"TERMICO",(mode==1||petrol)?amber:gray);
  for(int y=-45;y<=45;y++)for(int x=-45;x<=45;x++){
   int r=x*x+y*y;
-  if(r<=2025)box(282+x,240+y,1,1,r>1450?hue:0x0c1226);
+  if(r<=2025)box(282+x,240+y,1,1,r>1450?(petrol?gray:hue):0x0c1226);
  }
  label(266,230,3,"EV",hue);label(231,302,2,"ELETTRICO",gray);
  box(529,200,112,80,gray);box(533,204,104,72,0x101c31);
@@ -204,7 +205,7 @@ void *render(unsigned mode,unsigned t){
  label(539,302,2,"BATTERIA",gray);
  card(24,388,752,66,0x252955,0x181a38);
  label(48,410,3,names[mode],hue);
- const char *status[]={"BATTERIA IN USO","TRAZIONE MISTA","BATTERIA IN RICARICA","NESSUN FLUSSO"};
+ const char *status[]={"BATTERIA IN USO","TRAZIONE MISTA","BATTERIA IN RICARICA","NESSUN FLUSSO","TRAZIONE TERMICA"};
  label(414,415,2,status[mode],white);
  return pixels;
 }
@@ -233,9 +234,10 @@ def test(frame):
     assert hit(True,410,405)=="hybrid" and hit(False,680,33)=="home"
     assert hit(True,550,402)=="play" and hit(True,610,400)=="lights"
     assert hit(False,420,402) is None and hit(True,370,400) is None
-    assert [trip(i*6000)[0] for i in range(4)]==[0,1,2,3]
+    assert [trip(i)[0] for i in (0,12500,12750,19000,21000,29000)]==[3,0,16,16,2,3]
+    assert frame(16,0)!=frame(16,8) and frame(16,0)!=frame(1,0)
     Path("preview/home.ppm").write_bytes(b"P6\n800 480\n255\n"+a)
-    print("PASS - Home, touch zones, lights and 4 hybrid modes")
+    print("PASS - Home, touch zones, lights and 5 hybrid states")
 
 def hit(home,x,y):
     if home:
@@ -251,12 +253,11 @@ def hit(home,x,y):
 
 def trip(ms):
     """Simulated sensors. The display never commands the powertrain."""
-    t=(ms%24000)/1000
-    kw=12 if t<6 else 8 if t<12 else -15 if t<18 else 0
-    thermal=6<=t<12
-    mode=2 if kw<0 else 1 if thermal else 0 if kw>0 else 3
-    speed=round(t*5 if t<6 else 30+(t-6)*4 if t<12 else 54-(t-12)*9 if t<18 else 0)
-    soc=68-t if t<6 else 62-(t-6)*.5 if t<12 else 59+(t-12)*1.5 if t<18 else 68
+    # Gentle demo drive, not a Toyota control rule. Bit 16 marks petrol-only.
+    t=(ms%32000)/1000
+    speed=int(t*4 if t<15 else 60 if t<20 else (28-t)*7.5 if t<28 else 0)
+    mode=3 if not speed else 2 if t>=20 else 16 if speed>50 else 0
+    soc=68-min(t,12.75)*8/12.75+min(8,max(0,t-20))
     return mode,speed,round(soc*.08)
 
 def window(frame):
