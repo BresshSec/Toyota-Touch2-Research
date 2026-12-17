@@ -22,7 +22,25 @@ default = dict(title="Bluetooth",browse="Sfoglia",accent="#86DBFF",shade=32,
 config = args.theme or out/"theme.json"
 if not args.theme and not config.exists():
     config.write_text(json.dumps(default,indent=2),encoding="utf-8")
-custom = json.loads(config.read_text(encoding="utf-8-sig"))
+try:
+    custom = json.loads(config.read_text(encoding="utf-8-sig"))
+except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+    if args.theme:
+        sys.exit(f"{config}: invalid JSON or encoding ({exc}). File unchanged.")
+    # Keep the exact original bytes, including any invalid encoding.
+    import shutil
+    import time
+    backup = config.with_name(f"theme.invalid-{time.time_ns()}.json")
+    try:
+        with config.open("rb") as src, backup.open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+        config.write_text(json.dumps(default, indent=2), encoding="utf-8")
+    except OSError as err:
+        sys.exit(f"Could not restore theme: {err}")
+    print(f"Invalid theme ({exc}). Original saved to {backup}. Using defaults.", file=sys.stderr)
+    custom = {}
+except OSError as exc:
+    sys.exit(f"Cannot read theme: {exc}")
 if not isinstance(custom,dict) or set(custom)-set(default):
     sys.exit("Unknown theme fields. See preview/theme/theme.json")
 theme = {**default,**custom}
