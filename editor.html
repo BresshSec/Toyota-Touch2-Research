@@ -1,9 +1,9 @@
 <!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Yaris • Atelier</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0d1017;color:#f1f3fa;font:14px system-ui}main{max-width:1270px;padding:24px;margin:auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{font-size:23px;margin:6px 0 20px;letter-spacing:-.7px}small,label{color:#a7b3c9}strong{color:#dfbaff;font-size:12px;letter-spacing:2px}button,input,select{font:inherit;color:inherit;background:#202736;border:1px solid #364057;border-radius:8px;padding:9px;min-width:0}button,select{cursor:pointer}button:hover,button:focus-visible{border-color:#cfadff}.primary{background:#d5b9ff;color:#171123;font-weight:650}section{display:grid;grid-template-columns:minmax(0,800px) minmax(310px,1fr);gap:22px}canvas{width:100%;border-radius:16px;touch-action:none;cursor:grab}aside,.controls{background:#151b27;padding:16px;border:1px solid #293142;border-radius:16px}.controls{margin-top:16px}label{display:flex;flex-direction:column;gap:5px;flex:1}label input,label select{width:100%;color:white}input[type=color]{height:38px;padding:4px}#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:424px;overflow:auto;margin-top:12px}#grid button{font-size:11px;overflow-wrap:anywhere;padding:6px}img{width:100%;height:52px;object-fit:contain;display:block;margin-bottom:4px}p{line-height:1.55;color:#aab8cf}#q{width:100%;margin:12px 0 8px}audio{height:36px;width:100%;margin-top:12px}#states{margin:8px 0;display:flex;gap:4px}#states button{flex:1}button:disabled{opacity:.35}#note{min-height:20px} @media(max-width:940px){section{grid-template-columns:1fr}main{padding:10px}}
-</style>
-<main><header><div><strong>YARIS / XE3953</strong><h1>Atelier Bluetooth</h1></div><div class="row"><button id="undo">Annulla</button><button id="reset">Ripristina</button><button id="load">Importa JSON</button><button id="save">Salva JSON</button><button class="primary" id="png">Esporta PNG</button></div></header>
-<section><div><canvas width="800" height="480" id="c"></canvas>
+nav{display:flex;gap:7px;margin-bottom:12px}nav button{flex:1}nav button[aria-pressed=true]{color:#111a2b;background:#cdb6fa;font-weight:650}#c:fullscreen{object-fit:contain;background:#050914}#stage:fullscreen{display:flex;align-items:center;justify-content:center;background:#050914}#stage:fullscreen>div{width:min(100vw,calc((100vh - 65px)*5/3))}#stage:fullscreen canvas{display:block}</style>
+<main><header><div><strong>YARIS / XE3953</strong><h1>Yaris Atelier</h1></div><div class="row"><button id="undo">Annulla</button><button id="reset">Ripristina</button><button id="load">Importa JSON</button><button id="save">Salva JSON</button><button class="primary" id="png">Esporta PNG</button></div></header>
+<section><div><div id="stage"><div><nav><button data-page="home">Home</button><button data-page="library">Libreria</button><button data-page="player">Lettore</button><button id="full">Schermo intero</button></nav><canvas width="800" height="480" id="c"></canvas></div></div>
 <p id="note" role="status">Trascina un elemento o selezionalo dal menu. Le coordinate sono in pixel.</p>
 <div class="controls"><div class="row"><label>Profilo<input id="name" maxlength="24" value="Pilota"></label><label>Accento<input type="color" id="accent"></label><label>Oscuramento<input type="range" min="0" max="90" id="shade"></label></div>
 <br><div class="row"><label style="flex:3">Elemento<select id="part"></select></label><label>X<input type="number" id="x"></label><label>Y<input type="number" id="y"></label><label>Scala %<input type="number" min="40" max="160" id="scale"></label></div>
@@ -21,11 +21,67 @@ const initial={version:1,name:'Pilota',accent:'#d6bbff',shade:46,parts:spec.map(
 let t=structuredClone(initial),sel=1,page=0,historyStack=[],drag=null,live=false,tracks=[],idx=0,url='',cache=new Map();
 const say=s=>$('note').textContent=s,clamp=(v,l,h)=>Math.max(l,Math.min(v,h)),snap=()=>{historyStack.push(JSON.stringify(t));if(historyStack.length>60)historyStack.shift()};
 function box(i){let p=t.parts[i];return [p.x,p.y,spec[i][4]*p.scale/100,spec[i][5]*p.scale/100]}
+let screenMode='home',listPage=0;
+const palettes=[['Lilla','#d6bbff',52],['Laguna','#71e4da',61],['Pesca','#ffb79b',58]];
+function gotoScreen(mode){
+ screenMode=mode;drag=null;live=true;
+ if(mode!=='player'){sel=0;listPage=Math.floor(idx/4)}
+ setMode();sync()
+}
+function setMode(){
+ for(const b of document.querySelectorAll('[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===screenMode));
+ $('try').disabled=screenMode!=='player';$('try').textContent=live?'Modifica lettore':'Prova comandi';
+ $('part').disabled=screenMode!=='player';c.style.cursor=live?'pointer':'grab';
+ say(screenMode==='home'?'Scegli un colore o uno sfondo. Tocca la scheda centrale per aprire il lettore.':screenMode==='library'?'Scegli un brano o aggiungi file audio dal PC.':live?'Prova Play e Sfoglia. Per spostare le icone usa Modifica lettore.':'Trascina un elemento per spostarlo. Le coordinate sono in pixel.')
+}
+const trackTitle=i=>tracks[i]?.name.replace(/\.[^.]+$/,'').split(' - ').at(-1)||'La tua musica';
+function togglePlay(){if(!url)return music(0);if(audio.paused)audio.play().catch(()=>say('Audio non disponibile'));else audio.pause()}
+function otherScreens(text){
+ ctx.fillStyle='#070d1d70';ctx.fillRect(0,0,800,480);
+ function tile(x,y,w,h,fill){
+  ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,17);ctx.fill()
+ }
+ const a=t.accent,muted='#c5cde1';
+ if(screenMode==='home'){
+  text('Ciao, '+(t.name||'Pilota'),34,60,34,'#fff',510);
+  text(new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}),677,58,27,a);
+  tile(32,94,736,186,'#0e172ae0');tile(32,118,5,132,a);
+  text(!tracks.length?'AUDIO LOCALE':audio.paused?'IN PAUSA':'IN RIPRODUZIONE',60,137,16,a);
+  text(trackTitle(idx),60,194,36,'#fff',530);
+  text(tracks.length?'Traccia '+(idx+1)+' di '+tracks.length:'Apri il lettore per iniziare',60,240,20,muted);
+  ctx.fillStyle=a;ctx.beginPath();ctx.arc(690,187,45,0,2*Math.PI);ctx.fill();
+  ctx.fillStyle='#101827';if(audio.paused){ctx.beginPath();ctx.moveTo(680,168);ctx.lineTo(708,187);ctx.lineTo(680,206);ctx.fill()}else{ctx.fillRect(677,171,9,32);ctx.fillRect(695,171,9,32)}
+  for(const [x,title,sub] of [[32,'Libreria',tracks.length+' brani locali'],[410,'Scegli musica','Apri file dal PC']]){
+   tile(x,300,358,98,'#18233aef');text(title,x+24,340,24,'#fff');text(sub,x+24,373,17,muted)
+  }
+  palettes.forEach(([label,color],i)=>{let x=34+i*246;tile(x,416,233,46,color===a?'#394054':'#0c1527ca');ctx.fillStyle=color;ctx.beginPath();ctx.arc(x+25,439,9,0,Math.PI*2);ctx.fill();text(label,x+48,446,19,color)})
+ }else{
+  text('Libreria',32,55,32);tile(568,18,200,52,a);text('Scegli brani',608,52,21,'#101827');
+  if(!tracks.length){text('Nessun brano selezionato',36,196,29);text('Apri uno o più file audio dal PC.',36,241,21,muted)}
+  tracks.slice(listPage*4,listPage*4+4).forEach((f,i)=>{
+   let j=listPage*4+i,y=86+i*78;tile(32,y,736,70,j===idx?'#33425c':'#11192de6');text(String(j+1).padStart(2,'0'),52,y+44,20,a);text(trackTitle(j),112,y+44,23,'white',590);if(j===idx)text(audio.paused?'Ⅱ':'♪',717,y+44,24,a)
+  });
+  text('‹ Home',35,448,21,a);text('Indietro',302,448,19,listPage?a:muted);text((listPage+1)+' / '+Math.max(1,Math.ceil(tracks.length/4)),475,448,19);text('Avanti',674,448,19,(listPage+1)*4<tracks.length?a:muted)
+ }
+}
+function navigate(x,y){
+ if(screenMode==='home'){
+  if(x>=32&&x<768&&y>=94&&y<280){if(Math.hypot(x-690,y-187)<46)togglePlay();else gotoScreen('player')}
+  if(y>=300&&y<398){if(x>=32&&x<390)gotoScreen('library');if(x>=410&&x<768)$('files').click()}
+  if(y>=416&&y<462){let i=Math.floor((x-34)/246);if(palettes[i]&&(x-34)%246<233){snap();[,t.accent,t.shade]=palettes[i];sync()}}
+ }else{
+  if(y<75&&x>=568)return $('files').click();
+  if(y>=86&&y<398&&x>=32&&x<768){let j=listPage*4+Math.floor((y-86)/78);if(tracks[j]){music(j);gotoScreen('player')}}
+  if(y>=409){if(x<200)return gotoScreen('home');if(x>620&&(listPage+1)*4<tracks.length)listPage++;else if(x>=255&&x<430&&listPage)listPage--;draw()}
+ }
+}
+
 function draw(){
  ctx.fillStyle='#11182c';ctx.fillRect(0,0,800,480);
  function asset(i){let k=t.parts[i].key;if(!cache.has(k)){let im=new Image();cache.set(k,im);im.onload=draw;im.onerror=()=>say('Immagine mancante. Rigenera il catalogo.');im.src=pictures[k]}let im=cache.get(k);if(im.complete&&im.naturalWidth)ctx.drawImage(im,...box(i))}
  asset(0);ctx.fillStyle='rgba(6,9,23,'+t.shade/100+')';ctx.fillRect(0,0,800,480);
  function text(s,x,y,size,color='#f5f5ff',max=650){ctx.fillStyle=color;ctx.font='500 '+size+'px sans-serif';ctx.fillText(s,x,y,max)}
+ if(screenMode!=='player')return otherScreens(text);
  text('Ciao, '+t.name,34,53,27);text('AUDIO   /   BLUETOOTH',352,138,16,t.accent);
  let song=tracks[idx]?.name.replace(/\.[^.]+$/,'').split(' - ')||[];
  text(song.at(-1)||'La tua musica',350,196,36,'white',400);text(song.length>1?song[0]:tracks.length?'Audio locale':'Scegli un brano per iniziare',352,234,20,'#bac8dd',390);
@@ -62,14 +118,18 @@ for(let id of ['x','y','scale'])$(id).onchange=()=>{snap();t.parts[sel][id]=+$(i
 $('undo').onclick=()=>{if(historyStack.length){t=JSON.parse(historyStack.pop());sync()}};
 $('reset').onclick=()=>{snap();t=structuredClone(initial);sync()};
 function pt(e){let r=c.getBoundingClientRect();return [(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*480/r.height]}
-function music(i){if(!tracks.length)return $('files').click();idx=(i+tracks.length)%tracks.length;if(url)URL.revokeObjectURL(url);audio.src=url=URL.createObjectURL(tracks[idx]);audio.play().catch(()=>say('Audio non disponibile. Prova un altro file.'));draw()}
-$('files').onchange=e=>{if(e.target.files.length){tracks=Array.from(e.target.files);e.target.value='';music(0)}};
+function music(i){if(!tracks.length)return $('files').click();idx=(i+tracks.length)%tracks.length;listPage=Math.floor(idx/4);if(url)URL.revokeObjectURL(url);audio.src=url=URL.createObjectURL(tracks[idx]);audio.play().catch(()=>say('Audio non disponibile. Prova un altro file.'));draw()}
+$('files').onchange=e=>{if(e.target.files.length){tracks=Array.from(e.target.files);e.target.value='';listPage=0;music(0);gotoScreen('player')}};
 $('music').onclick=()=>$('files').click();$('prev').onclick=()=>music(idx-1);$('next').onclick=audio.onended=()=>music(idx+1);
 audio.ontimeupdate=audio.onvolumechange=audio.onplay=audio.onpause=draw;
-$('try').onclick=()=>{live=!live;$('try').textContent=live?'Torna alla modifica':'Prova comandi';c.style.cursor=live?'pointer':'grab';say(live?'Usa Play, le frecce o Sfoglia. Gli ingranaggi aprono il colore di accento.':'Trascina un elemento per spostarlo.')};
+$('try').onclick=()=>{live=!live;setMode()};
+for(const b of document.querySelectorAll('[data-page]'))b.onclick=()=>gotoScreen(b.dataset.page);
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen()}catch{say('Usa F11 per lo schermo intero.')}};
+document.onfullscreenchange=()=>{$('full').textContent=document.fullscreenElement?'Esci':'Schermo intero';if(document.fullscreenElement){live=true;setMode()}};
+setInterval(()=>{if(screenMode==='home'&&!document.hidden)draw()},30000);
 c.onpointerdown=e=>{
- const [x,y]=pt(e);let i=spec.length-1;for(;i>0;i--){let [a,b,w,h]=box(i);if(x>=a&&x<a+w&&y>=b&&y<b+h)break}
- if(live){if(i===5)return $('accent').click();if(i===2||i===4)return music(idx+i-3);if(i===3){if(!url)return music(0);return audio.paused?audio.play():audio.pause()}if(y>=397&&x<220)$('files').click();return}
+ const [x,y]=pt(e);if(screenMode!=='player')return navigate(x,y);let i=spec.length-1;for(;i>0;i--){let [a,b,w,h]=box(i);if(x>=a&&x<a+w&&y>=b&&y<b+h)break}
+ if(live){if(i===5)return $('accent').click();if(i===2||i===4)return music(idx+i-3);if(i===3){if(!url)return music(0);return audio.paused?audio.play():audio.pause()}if(y>=397&&x<220)gotoScreen('library');return}
  sel=i;sync();if(i){snap();c.setPointerCapture(e.pointerId);drag=[x-t.parts[i].x,y-t.parts[i].y]}
 };
 c.onpointermove=e=>{if(!drag)return;let [x,y]=pt(e),p=t.parts[sel];p.x=x-drag[0];p.y=y-drag[1];constrain(p,sel);position();draw()};
@@ -83,5 +143,5 @@ function validate(v){
  v.parts.forEach((p,i)=>{if(!keys.includes(p.key)||![p.x,p.y,p.scale].every(Number.isFinite))throw Error();constrain(p,i)});return v
 }
 $('json').onchange=async e=>{try{let v=validate(JSON.parse(await e.target.files[0].text()));snap();t=v;sync();say('Tema caricato')}catch{say('Usa un file atelier.json esportato da questo editor.')}e.target.value=''};
-if(keys.length){sync();grid()}else say('Esegui python3 editor.py e apri preview/editor/index.html');
+if(keys.length){gotoScreen('home');grid()}else say('Esegui python3 editor.py e apri preview/editor/index.html');
 </script></html>
