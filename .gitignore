@@ -1,0 +1,5 @@
+preview/
+*.kwi
+*.zip
+*.pdf
+__pycache__/
