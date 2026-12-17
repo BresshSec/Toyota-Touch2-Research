@@ -25,11 +25,36 @@ article,canvas{animation:appear .32s ease-out}@keyframes appear{from{opacity:.4;
 @keyframes fire{to{fill:#ffb75d;transform:translateY(6px)}}@keyframes flow{to{stroke-dashoffset:-30}}@keyframes rotate{to{transform:rotate(360deg)}}
 footer{padding:8px;gap:4px}footer button{padding:10px 8px;font-size:14px}#hazard[aria-pressed=true]{background:#ffb55d}#brake[aria-pressed=true]{background:#ff7988}
 @media(max-width:620px){.readout span{display:none}.modes,.readout{gap:4px;padding:0 4px}.modes button{padding:8px 2px;font-size:12px}#energy{height:auto;min-height:320px}footer button{font-size:12px}}
+main{container-type:inline-size}
+#home{position:absolute;inset:0;z-index:5;display:grid;grid-template-columns:43% 1fr;grid-template-rows:5cqw 1fr;gap:1cqw;padding:0 1.5cqw 1.5cqw;background:radial-gradient(ellipse at 86% 12%,#712696,transparent 58%),linear-gradient(135deg,#252697,#100c39 70%,#273fa1);animation:appear .32s ease-out}
+main:has(#home:not([hidden])){aspect-ratio:5/3;padding:0}
+#skyline{grid-column:span 2;display:flex;align-items:center;gap:2cqw;letter-spacing:.18em;font-size:1.55cqw}
+#skyline em{color:#86eaff;font-style:normal}#who{margin-left:auto;max-width:38%;overflow:hidden;white-space:nowrap;letter-spacing:.03em;font-size:1.9cqw}
+#home button{background:none;border:0;padding:0}#home button:active{transform:scale(.97)}
+#home #road,#right>div{border:1px solid #c1b6ff33;border-radius:1.8cqw;background:#130f45ad;overflow:hidden}
+#home #road{position:relative;background:linear-gradient(155deg,#252376,#6322ad 64%,#260c52)}
+#road span{position:absolute;bottom:2%;left:0;width:100%;font-size:1.6cqw;color:#e3ddff}
+#mini{position:absolute;bottom:9%;left:25%;width:50%;pointer-events:none;filter:drop-shadow(0 1cqw 1cqw #080516)}
+.rail{filter:drop-shadow(0 0 6px currentColor)}.lane{stroke-dasharray:47 112;animation:rush 1.1s linear infinite}
+@keyframes rush{to{stroke-dashoffset:-159}}
+#right{display:grid;grid-template-rows:26% 43% 27%;gap:2%;min-width:0}
+#right>div{display:flex;align-items:center;justify-content:space-around;padding:1.4cqw}
+time{font-size:6.7cqw;font-weight:300;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+#day,#weather sub{white-space:pre-line;font-size:1.8cqw;color:#d9ceff}#weather{font-size:2.7cqw}#weather sub{display:block;text-align:right;font-size:1.3cqw}
+#home #sleeve{width:16cqw;height:16cqw;position:relative;overflow:hidden;border-radius:1.2cqw;background:linear-gradient(155deg,#20e2ff,#af81ff 53%,#ff58a6)}
+#sleeve:before{content:'';position:absolute;inset:13% 24% 35%;background:repeating-linear-gradient(#ffedd5 0 7%,transparent 7% 10%);border-radius:50%}
+#sleeve i{position:absolute;inset:36% 0 0;background:linear-gradient(#7140d1,#181245);clip-path:polygon(0 25%,20% 5%,48% 54%,78% 12%,100% 34%,100% 100%,0 100%)}
+#deck{width:58%;font-size:2.15cqw}#titleTrack,#hint{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}#hint{font-size:1.65cqw;color:#cdc1fb}
+#seek{width:100%;height:2.6cqw;accent-color:#7beaff;padding:0;margin:.6cqw 0}#transport{display:flex;justify-content:space-evenly}#transport button{width:5.4cqw;height:5.4cqw;font-size:1.6cqw}#home #toggle{border:1px solid #c7bfff;border-radius:50%;font-size:2cqw}
+#apps button{display:grid;place-items:center;gap:.7cqw;font-size:1.7cqw;width:20%}#apps svg{width:6cqw;height:6cqw;padding:1.15cqw;background:linear-gradient(145deg,#ffffff54,transparent),var(--icon);border-radius:1.65cqw;box-shadow:0 .6cqw 1cqw #09042566}
+@media(prefers-reduced-motion:reduce){.lane{animation:none}}#home #reverse{border:1px solid #ffffff50;border-radius:1cqw;padding:.45cqw 1cqw;font-size:1.75cqw;background:#ffffff14}
+dialog{background:#090f1a;color:white;border:0;padding:0;width:min(800px,100vw);max-width:100vw;margin:auto;text-align:center}
+dialog::backdrop{background:#03060cf5}dialog svg{width:100%;display:block}dialog button{margin:8px}dialog div{font-size:clamp(12px,2vw,16px);color:#ffc86b}
 </style>
 <main><header><strong>YARIS <span style="color:#91dfe4">HYBRID</span></strong><small>GRAFITE　/　SIMULAZIONE</small></header>
 <canvas width="800" height="400" aria-label="Modello 3D ruotabile trascinando"></canvas>
 <footer><input type="color" value="#58595e" aria-label="Vernice"><button id="lights">Fari</button><button id="hazard">△ Emergenza</button><button id="brake">Stop</button><button id="doors">Porte</button><button id="spin">Ruota</button><button id="reset">Reset 3D</button><button id="online">Sketchfab ↗</button></footer><section id="dash">
-<nav><button data-tab="car"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 16v-5l3-6h12l3 6v5H3M3 11h18M6 14h2m8 0h2M5 16v3m14-3v3"/></svg>Yaris</button><button data-tab="music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 17V5l11-2v12M9 17a3 3 0 1 1-3-3h3M20 15a3 3 0 1 1-3-3h3"/></svg>Musica</button><button data-tab="energy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M14 2L5 14h6l-1 8 9-12h-6Z"/></svg>Ibrido</button><button data-tab="phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4Q5 22 4 3Z"/></svg>Telefono</button><button data-tab="options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-6 8-6t8 6"/></svg>Profilo</button></nav>
+<nav><button data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 11L12 3L22 11M5 9V21H10V14H14V21H19V9"/></svg>Home</button><button data-tab="car"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 16v-5l3-6h12l3 6v5H3M3 11h18M6 14h2m8 0h2M5 16v3m14-3v3"/></svg>Yaris</button><button data-tab="music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 17V5l11-2v12M9 17a3 3 0 1 1-3-3h3M20 15a3 3 0 1 1-3-3h3"/></svg>Musica</button><button data-tab="energy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M14 2L5 14h6l-1 8 9-12h-6Z"/></svg>Ibrido</button><button data-tab="phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4Q5 22 4 3Z"/></svg>Telefono</button><button data-tab="options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-6 8-6t8 6"/></svg>Profilo</button></nav>
 <article id="music" hidden><h2>La tua musica</h2><button id="pick">Scegli brani</button><input id="tracks" type="file" accept="audio/*" multiple hidden><p id="track">Nessun brano selezionato</p><audio controls></audio><p><button id="back">Precedente</button> <button id="next">Successivo</button></p></article>
 <article id="energy" hidden>
 <div class="readout"><b id="mode"></b><span id="detail"></span><button id="auto" aria-pressed="true">Ⅱ Pausa ciclo</button></div>
@@ -63,7 +88,47 @@ footer{padding:8px;gap:4px}footer button{padding:10px 8px;font-size:14px}#hazard
 <article id="phone" hidden><h2>Telefono · Demo</h2><p id="line">Nessun dispositivo collegato</p><button id="pair">Simula collegamento</button><button id="call" disabled>Simula chiamata</button><p>Solo simulazione, senza accesso a Bluetooth o contatti.</p></article>
 <article id="options" hidden><h2>Profilo locale</h2><label>Nome <input id="driver" maxlength="16"></label> <label>Accento <input type="color" id="accent" value="#91dfe4"></label><p><button id="save">Salva profilo</button> <button id="undo">Versione precedente</button></p><p id="status">Il ripristino riguarda solo il profilo nel browser.</p><a href="models.html">Apri un GLB locale</a></article>
 </section>
-<div id="external" hidden><iframe title="Yaris MK3 di Merc_TV" allow="fullscreen; autoplay"></iframe><div><a href="https://sketchfab.com/models/a735fe6fe72049299c186e5db62a8d23" target="_blank" rel="noopener">Merc_TV · Yaris MK3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div></main>
+<div id="external" hidden><iframe title="Yaris MK3 di Merc_TV" allow="fullscreen; autoplay"></iframe><div><a href="https://sketchfab.com/models/a735fe6fe72049299c186e5db62a8d23" target="_blank" rel="noopener">Merc_TV · Yaris MK3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div><div id="home" hidden>
+<div id="skyline"><b>YARIS <em>HYBRID</em></b><span id="who"></span><button id="reverse">R · Retrocamera</button><span>DEMO</span></div>
+<button id="road" aria-label="Apri Yaris 3D">
+<svg viewBox="0 0 340 416" width="100%" height="100%">
+<defs>
+<linearGradient id="tarmac" x2="0" y2="1"><stop stop-color="#f8eeff"/><stop offset=".18" stop-color="#825ae9"/><stop offset=".6" stop-color="#322171"/><stop offset="1" stop-color="#140f36"/></linearGradient>
+<radialGradient id="sun"><stop stop-color="#fff"/><stop offset=".24" stop-color="#b3a5ff"/><stop offset="1" stop-color="#762eff" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M0 129L144 164H196L340 129V416H0" fill="#100c37"/>
+<path d="M153 164H187L319 416H21Z" fill="url(#tarmac)"/>
+<g transform="translate(170 0) scale(-1 1)">
+<path d="M14 164L149 416" stroke="#afaaff" stroke-width="3"/>
+<path d="M20 164L187 370" stroke="#ea49ff" stroke-width="5" class="rail"/>
+<path d="M26 164L180 292" stroke="#41edff" stroke-width="4" class="rail"/>
+<path d="M34 164L173 226" stroke="#7952fc" stroke-width="2" class="rail"/>
+<path d="M17 164L175 415" stroke="#fff" stroke-width="3" class="lane"/>
+<path d="M25 164L178 325" stroke="#fff" stroke-width="2" class="lane"/>
+</g><g transform="translate(170 0) scale(1 1)">
+<path d="M14 164L149 416" stroke="#afaaff" stroke-width="3"/>
+<path d="M20 164L187 370" stroke="#ea49ff" stroke-width="5" class="rail"/>
+<path d="M26 164L180 292" stroke="#41edff" stroke-width="4" class="rail"/>
+<path d="M34 164L173 226" stroke="#7952fc" stroke-width="2" class="rail"/>
+<path d="M17 164L175 415" stroke="#fff" stroke-width="3" class="lane"/>
+<path d="M25 164L178 325" stroke="#fff" stroke-width="2" class="lane"/>
+</g>
+<ellipse cx="170" cy="164" rx="145" ry="51" fill="url(#sun)"/>
+<path d="M87 111A87 87 0 0 1 253 111" stroke="#7665b8" stroke-width="5" stroke-dasharray="2 6" fill="none"/>
+<path d="M87 111A87 87 0 0 1 215 63" stroke="#78e5ff" stroke-width="4" stroke-linecap="round" fill="none"/>
+<text x="170" y="106" text-anchor="middle" fill="white" font-size="54" font-weight="300">48</text>
+<text x="170" y="127" text-anchor="middle" fill="#d2c8ff" font-size="14">km/h</text>
+</svg><canvas id="mini" width="400" height="340"></canvas><span>Yaris 3D　›</span></button>
+<div id="right">
+<div id="timecard"><time></time><div id="day"></div><div id="weather">☀ 18°<sub>demo</sub></div></div>
+<div id="player"><button id="sleeve" aria-label="Scegli musica"><i></i></button><div id="deck"><b id="titleTrack">La tua musica</b><div id="hint">Scegli un brano locale</div><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posizione brano"><div id="transport"><button id="rew" aria-label="Precedente">❮❮</button><button id="toggle" aria-label="Riproduci o metti in pausa">▶</button><button id="fwd" aria-label="Successivo">❯❯</button></div></div></div>
+<div id="apps"></div></div></div></main><dialog id="camera" aria-label="Retromarcia simulata">
+<svg viewBox="0 0 800 390"><rect width="800" height="390" fill="#0c1522"/>
+<text x="400" y="46" font-size="21" fill="#ffce74" text-anchor="middle">R　/　SIMULAZIONE RETROCAMERA</text>
+<text x="400" y="102" font-size="28" fill="white" text-anchor="middle">Nessun segnale video collegato</text>
+<g fill="none" stroke-width="5"><path d="M228 222L285 155H515L572 222" stroke="#52dbaf"/><path d="M163 300L228 222H572L637 300" stroke="#ffce74"/><path d="M99 373L163 300H637L701 373" stroke="#ff565e"/></g>
+<text x="400" y="350" fill="#ffdedf" font-size="18" text-anchor="middle">Linee illustrative senza calibrazione</text></svg>
+<div>Solo per il simulatore　·　R o Esc per uscire</div><button id="leave">Torna alla schermata precedente</button></dialog>
 <script>
 'use strict';
 const $=q=>document.querySelector(q), c=$('canvas'),g=c.getContext('2d'),{sin,cos,PI}=Math;
@@ -298,10 +363,12 @@ draw();
 const tabs=document.querySelectorAll('nav button'),audio=$('audio');
 let files=[],song=0,source='',scenario=0,connected=false,calling=false;
 function tab(name){
+ $('#home').hidden=name!=='home';
+ if(name==='home')previewCar();
  const car=name==='car';
  if(!car&&on('#spin'))$('#spin').click();
  if(car)start();c.hidden=!car;$('footer').hidden=!car;
- $('#external').hidden=true;$('header').hidden=false;
+ $('#external').hidden=true;$('header').hidden=name==='home';
  document.querySelectorAll('article').forEach(el=>el.hidden=el.id!==name);
  tabs.forEach(b=>b.ariaPressed=String(b.dataset.tab===name));
 }
@@ -317,7 +384,7 @@ function play(i){
  song=(i+files.length)%files.length;
  if(source)URL.revokeObjectURL(source);
  audio.src=source=URL.createObjectURL(files[song]);
- $('#track').textContent=files[song].name;
+ $('#track').textContent=files[song].name;$('#titleTrack').textContent=files[song].name.replace(/\.[^.]+$/,'');
  audio.play().catch(()=>$('#track').textContent='Riproduzione non disponibile');
 }
 $('#tracks').onchange=e=>{if(e.target.files.length){files=Array.from(e.target.files);play(0)}};
@@ -369,5 +436,41 @@ function commit(v){
 }
 $('#save').onclick=()=>commit({name:$('#driver').value.trim()||'Pilota',accent:$('#accent').value,color:$('input').value});
 $('#undo').onclick=()=>{if(state.previous)commit(state.previous)};
-tab('car');
+function previewCar(){
+ const old=[yaw,pitch,door,fade];
+ yaw=-Math.PI/2;pitch=.37;door=0;fade=1;draw();
+ const ctx=$('#mini').getContext('2d');ctx.clearRect(0,0,400,340);ctx.drawImage(c,200,60,400,340,0,0,400,340);
+ [yaw,pitch,door,fade]=old;
+ $('#who').textContent='Ciao, '+$('#driver').value;
+}
+function clock(){
+ const d=new Date();
+ $('time').textContent=d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}).replace('.',':');
+ $('#day').textContent=d.toLocaleDateString('it-IT',{weekday:'long'})+'\n'+d.toLocaleDateString('it-IT',{day:'numeric',month:'long'});
+}
+clock();setInterval(clock,10000);
+$('#road').onclick=()=>tab('car');
+tabs.forEach((b,i)=>{
+ if(!i)return;
+ const app=b.cloneNode(true);app.removeAttribute('aria-pressed');app.removeAttribute('data-tab');
+ app.style.setProperty('--icon',['','#7657ee','#fe457c','#13ad97','#3489fa','#6662a0'][i]);
+ app.onclick=()=>tab(b.dataset.tab);$('#apps').append(app);
+});
+$('#sleeve').onclick=()=>$('#pick').click();
+$('#rew').onclick=()=>play(song-1);$('#fwd').onclick=()=>play(song+1);
+$('#toggle').onclick=()=>{if(!files.length)return $('#tracks').click();if(audio.paused)audio.play().catch(()=>tab('music'));else audio.pause()};
+audio.onplay=()=>$('#toggle').textContent='Ⅱ';audio.onpause=()=>$('#toggle').textContent='▶';
+const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+audio.ontimeupdate=()=>{if(isFinite(audio.duration)&&audio.duration>0){
+ $('#seek').value=1000*audio.currentTime/audio.duration;
+ $('#hint').textContent=stamp(audio.currentTime)+' / '+stamp(audio.duration);
+}};
+$('#seek').oninput=e=>{if(isFinite(audio.duration))audio.currentTime=e.target.value*audio.duration/1000};
+const cam=$('#camera');
+function reverse(){if(cam.open)cam.close();else cam.showModal()}
+$('#reverse').onclick=reverse;$('#leave').onclick=()=>cam.close();
+document.addEventListener('keydown',e=>{
+ if(e.key.toLowerCase()==='r'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input,textarea')){e.preventDefault();reverse()}
+});
+tab('home');
 </script></html>
